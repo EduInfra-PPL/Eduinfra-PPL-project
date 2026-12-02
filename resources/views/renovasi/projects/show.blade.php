@@ -68,10 +68,10 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                <a href="#rincian-rab-card"
+                <a href="{{ route('renovasi.projects.rab', $project->project_code) }}"
                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold transition-colors">
                     <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                    <span>Lihat RAB Proyek ({{ $project->costEstimates->count() }} Item)</span>
+                    <span>Kelola Baris RAB ({{ $project->costEstimates->count() }} Item)</span>
                 </a>
 
                 <form action="{{ route('renovasi.projects.destroy', $project->project_code ?? $project->id) }}" method="POST"
