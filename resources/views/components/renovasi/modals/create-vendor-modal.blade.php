@@ -208,7 +208,7 @@
                                    name="max_contract_limit"
                                    x-model="maxLimit"
                                    min="10000000"
-                                   step="50000000"
+                                   step="1000000"
                                    class="w-full font-medium rounded-xl border-slate-300 focus:border-[#C83E13] focus:ring-[#C83E13] py-2.5 px-3 text-slate-900">
                         </div>
 

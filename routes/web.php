@@ -45,12 +45,16 @@ Route::middleware('auth')->group(function () {
         Route::delete('/media/{media}', [ReportMediaController::class, 'destroy'])->name('media.destroy');
     });
 
-    // Domain 3: Manajemen Renovasi, RAB & Rekanan Vendor (Fakhira - PBI-07 & PBI-09)
+    // Domain 3: Manajemen Renovasi, RAB & Rekanan Vendor (Fakhira - PBI-07, PBI-08 & PBI-09)
     Route::prefix('renovasi')->name('renovasi.')->group(function () {
         Route::get('/', [RenovasiController::class, 'index'])->name('index');
         Route::post('/', [RenovasiController::class, 'store'])->name('store');
 
+        // PBI-08: Penyusunan Baris Rencana Anggaran Biaya (RAB / cost_estimates)
         Route::get('/rab', [RenovasiController::class, 'rab'])->name('rab');
+        Route::put('/rab/{estimate}', [RenovasiController::class, 'updateCostEstimate'])->whereNumber('estimate')->name('rab.update');
+        Route::delete('/rab/{estimate}', [RenovasiController::class, 'destroyCostEstimate'])->whereNumber('estimate')->name('rab.destroy');
+
         Route::get('/milestone', [RenovasiController::class, 'milestones'])->name('milestones');
         Route::post('/milestone/{id}', [RenovasiController::class, 'updateMilestone'])->name('milestones.update');
 
@@ -63,6 +67,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/{id}', [RenovasiController::class, 'showProject'])->name('projects.show');
         Route::delete('/{id}', [RenovasiController::class, 'destroy'])->name('projects.destroy');
         Route::get('/{id}/rab', [RenovasiController::class, 'showProjectRab'])->name('projects.rab');
+        Route::post('/{project}/rab', [RenovasiController::class, 'storeCostEstimate'])->name('rab.store');
+        Route::post('/{project}/rab/approve-all', [RenovasiController::class, 'approveAllCostEstimates'])->name('rab.approve-all');
     });
 
     // Domain 4: Pendanaan Bantuan, CSR & Pencairan Anggaran
