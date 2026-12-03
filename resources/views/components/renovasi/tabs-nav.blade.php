@@ -3,12 +3,14 @@
     'projectCount' => null,
     'milestoneCount' => null,
     'vendorCount' => null,
+    'rabCount' => null,
 ])
 
 @php
     $resolvedProjectCount = $projectCount ?? \App\Models\RepairProject::count();
     $resolvedMilestoneCount = $milestoneCount ?? \App\Models\ProjectMilestone::count();
     $resolvedVendorCount = $vendorCount ?? (\Illuminate\Support\Facades\Schema::hasTable('vendors') ? \App\Models\Vendor::count() : 0);
+    $resolvedRabCount = $rabCount ?? (\Illuminate\Support\Facades\Schema::hasTable('cost_estimates') ? \App\Models\CostEstimate::count() : 0);
 @endphp
 
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-2 border-b border-slate-200">
@@ -22,12 +24,13 @@
             <span class="{{ $activeTab === 'proyek' ? 'bg-black/25 text-white' : 'bg-slate-200 text-slate-800' }} text-[11px] px-2 py-0.5 rounded-full font-bold">{{ $resolvedProjectCount }}</span>
         </a>
 
-        <a href="{{ route('renovasi.index', ['view' => 'table']) }}"
+        <a href="{{ route('renovasi.rab') }}"
            class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C83E13] {{ $activeTab === 'rab' ? 'bg-[#C83E13] text-white shadow-xs' : 'text-slate-700 hover:text-slate-900 hover:bg-white/80' }}">
             <svg class="w-3.5 h-3.5 {{ $activeTab === 'rab' ? 'text-white' : 'text-slate-600' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
             </svg>
             <span>Rincian Anggaran / RAB</span>
+            <span class="{{ $activeTab === 'rab' ? 'bg-black/25 text-white' : 'bg-slate-200 text-slate-800' }} text-[11px] px-2 py-0.5 rounded-full font-bold">{{ $resolvedRabCount }}</span>
         </a>
 
         <a href="{{ route('renovasi.milestones') }}"
