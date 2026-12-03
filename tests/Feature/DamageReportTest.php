@@ -7,9 +7,12 @@ use App\Models\FacilityCategory;
 use App\Models\ReportMedia;
 use App\Models\School;
 use App\Models\User;
+use App\Services\Media\ExifExtractionService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class DamageReportTest extends TestCase
@@ -251,6 +254,88 @@ class DamageReportTest extends TestCase
         // Cleanup
         $report->media()->delete();
         $report->delete();
+    }
+
+    /**
+     * [SCRUM-40] Uji penolakan pembuatan tiket apabila foto bukti memiliki GPS EXIF di luar radius 250m.
+     */
+    public function test_reports_store_blocks_photo_exceeding_geofence_250m(): void
+    {
+        Storage::fake('public');
+
+        $user = $this->createAuthenticatedUser();
+        $school = School::active()->first();
+        $schoolCoords = $school->getCoordinatesLatLng();
+        $this->assertNotNull($schoolCoords);
+
+        $category = FacilityCategory::where('is_enabled', true)->first();
+
+        // Simulasikan GPS EXIF foto ~1.6 km di sebelah utara koordinat sekolah (> 250m)
+        $this->mock(ExifExtractionService::class, function ($mock) use ($schoolCoords): void {
+            $mock->shouldReceive('extract')
+                ->once()
+                ->andReturn([
+                    'has_gps' => true,
+                    'latitude' => $schoolCoords['latitude'] + 0.015,
+                    'longitude' => $schoolCoords['longitude'],
+                    'camera_make' => 'MockPhone',
+                    'captured_at' => null,
+                ]);
+        });
+
+        $uniqueTitle = 'Tiket Ditolak Geofence SCRUM-40 ' . Str::random(6);
+        $photoOutOfRadius = UploadedFile::fake()->image('foto_luar_radius.jpg', 800, 600);
+
+        $response = $this->actingAs($user)->post(route('reports.store'), [
+            'school_id' => $school->id,
+            'category_id' => $category->id,
+            'title' => $uniqueTitle,
+            'description' => 'Pengujian penolakan tiket apabila foto ber-GPS di luar radius geofence 250 meter.',
+            'severity_level' => 4,
+            'submission_token' => (string) Str::uuid(),
+            'photos' => [$photoOutOfRadius],
+        ]);
+
+        $response->assertSessionHasErrors(['photos']);
+        $this->assertDatabaseMissing('damage_reports', [
+            'title' => $uniqueTitle,
+        ]);
+    }
+
+    /**
+     * [SCRUM-40] Uji idempotency submission_token mencegah duplikasi tiket saat double-submit terjadi.
+     */
+    public function test_reports_store_prevents_duplicate_tickets_for_same_submission_token(): void
+    {
+        $user = $this->createAuthenticatedUser();
+        $school = School::active()->first();
+        $category = FacilityCategory::where('is_enabled', true)->first();
+
+        $token = (string) Str::uuid();
+        $uniqueTitle = 'Tiket Idempoten Double Submit SCRUM-40 ' . Str::random(6);
+
+        $payload = [
+            'school_id' => $school->id,
+            'category_id' => $category->id,
+            'title' => $uniqueTitle,
+            'description' => 'Pengujian klik Finish berulang dengan submission token yang sama agar hanya 1 tiket terbuat.',
+            'severity_level' => 3,
+            'submission_token' => $token,
+        ];
+
+        $firstResponse = $this->actingAs($user)->post(route('reports.store'), $payload);
+        $firstResponse->assertRedirect(route('reports.index'));
+        $firstResponse->assertSessionHas('success');
+
+        $secondResponse = $this->actingAs($user)->post(route('reports.store'), $payload);
+        $secondResponse->assertRedirect(route('reports.index'));
+        $secondResponse->assertSessionHas('success');
+
+        $reports = DamageReport::where('title', $uniqueTitle)->get();
+        $this->assertCount(1, $reports, 'Double-submit dengan submission_token identik hanya boleh menghasilkan tepat 1 tiket.');
+
+        Cache::forget("damage_report_submit_done:{$token}");
+        $reports->each->delete();
     }
 }
 
