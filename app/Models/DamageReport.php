@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -177,6 +178,22 @@ class DamageReport extends Model
             'resolved' => 'Renovasi Selesai',
             default => ucfirst($this->status),
         };
+    }
+
+    /**
+     * Cek apakah pengguna berhak mengoreksi/membatalkan tiket laporan (pelapor asli atau Admin Dinas).
+     */
+    public function isManageableBy(?User $user): bool
+    {
+        if ($user === null || ! ($user->is_verified ?? true)) {
+            return false;
+        }
+
+        if ($user->role_enum === UserRole::AdminDinas->value) {
+            return true;
+        }
+
+        return $this->reporter_id !== null && (int) $this->reporter_id === (int) $user->id;
     }
 }
 

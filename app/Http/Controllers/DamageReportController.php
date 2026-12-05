@@ -3,10 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Reports\CreateDamageReportAction;
+use App\Actions\Reports\DeleteDamageReportAction;
+use App\Actions\Reports\UpdateDamageReportAction;
 use App\Http\Requests\Reports\StoreDamageReportRequest;
+use App\Http\Requests\Reports\UpdateDamageReportRequest;
 use App\Models\DamageReport;
 use App\Models\FacilityCategory;
 use App\Models\School;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -87,5 +91,64 @@ class DamageReportController extends Controller
 
         return redirect()->route('reports.index')
             ->with('success', "Laporan kerusakan berhasil disimpan dengan nomor tiket: {$report->ticket_num}");
+    }
+
+    /**
+     * Tampilkan detail tiket laporan beserta galeri foto bukti & riwayat audit lapangan.
+     */
+    public function show(Request $request, DamageReport $report): View|JsonResponse
+    {
+        $report->load([
+            'school.region',
+            'category',
+            'reporter',
+            'media' => fn ($q) => $q->latest('id'),
+            'auditLogs' => fn ($q) => $q->with('auditor')->orderByDesc('inspection_date')->orderByDesc('id'),
+        ]);
+
+        if ($request->wantsJson() || ! view()->exists('reports.show')) {
+            return response()->json(['success' => true, 'data' => $report]);
+        }
+
+        $categories = FacilityCategory::where('is_enabled', true)->orderByDesc('urgency_weight')->get();
+
+        return view('reports.show', compact('report', 'categories'));
+    }
+
+    /**
+     * Perbarui rincian tiket laporan yang masih berstatus pending.
+     */
+    public function update(
+        UpdateDamageReportRequest $request,
+        DamageReport $report,
+        UpdateDamageReportAction $action
+    ): JsonResponse|RedirectResponse {
+        $updated = $action->execute($report, $request->validated());
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'message' => 'Laporan kerusakan berhasil diperbarui.', 'data' => $updated]);
+        }
+
+        return redirect()->route('reports.show', $updated)
+            ->with('success', "Laporan {$updated->ticket_num} berhasil diperbarui.");
+    }
+
+    /**
+     * Batalkan tiket laporan berstatus pending oleh pelapor asli atau Admin Dinas.
+     */
+    public function destroy(
+        Request $request,
+        DamageReport $report,
+        DeleteDamageReportAction $action
+    ): JsonResponse|RedirectResponse {
+        abort_unless($report->isManageableBy($request->user()), 403, 'Anda tidak berwenang membatalkan tiket laporan ini.');
+
+        $ticketNum = $action->execute($report);
+
+        if ($request->wantsJson()) {
+            return response()->json(['success' => true, 'message' => "Tiket {$ticketNum} berhasil dibatalkan."]);
+        }
+
+        return redirect()->route('reports.index')->with('success', "Tiket laporan {$ticketNum} berhasil dibatalkan.");
     }
 }

@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Reports;
 
-use App\Enums\UserRole;
 use App\Models\AuditLog;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -14,12 +13,7 @@ class StoreAuditLogRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        $user = $this->user();
-
-        return $user !== null && in_array($user->role_enum, [
-            UserRole::AuditorRelawan->value,
-            UserRole::AdminDinas->value,
-        ], true);
+        return $this->user()?->canPerformFieldAudit() ?? false;
     }
 
     /**
