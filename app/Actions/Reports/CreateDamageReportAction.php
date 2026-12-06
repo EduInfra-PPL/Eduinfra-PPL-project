@@ -6,6 +6,7 @@ use App\Models\DamageReport;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class CreateDamageReportAction
 {
@@ -24,7 +25,8 @@ class CreateDamageReportAction
         $token = $data['submission_token'] ?? null;
 
         if (! empty($token)) {
-            $doneKey = "damage_report_submit_done:{$token}";
+            $actorScope = auth()->id() ?? ($data['reporter_id'] ?? 'guest');
+            $doneKey = "damage_report_submit_done:{$actorScope}:{$token}";
 
             if ($existingId = Cache::get($doneKey)) {
                 $existing = DamageReport::find($existingId);
@@ -33,7 +35,7 @@ class CreateDamageReportAction
                 }
             }
 
-            return Cache::lock("damage_report_submit_lock:{$token}", 30)
+            return Cache::lock("damage_report_submit_lock:{$actorScope}:{$token}", 30)
                 ->block(15, function () use ($data, $doneKey): DamageReport {
                     if ($existingId = Cache::get($doneKey)) {
                         $existing = DamageReport::find($existingId);
@@ -79,11 +81,22 @@ class CreateDamageReportAction
             ]);
 
             // Jika terdapat berkas foto bukti fisik yang dilampirkan (PBI-05)
-            if (! empty($data['photos']) && is_array($data['photos']) && $this->mediaAction) {
-                foreach ($data['photos'] as $photo) {
-                    if ($photo instanceof UploadedFile) {
-                        $this->mediaAction->execute($report, $photo);
+            if (! empty($data['photos']) && is_array($data['photos'])) {
+                $mediaAction = $this->mediaAction ?? app(ProcessReportMediaAction::class);
+                $createdMediaPaths = [];
+
+                try {
+                    foreach ($data['photos'] as $photo) {
+                        if ($photo instanceof UploadedFile) {
+                            $media = $mediaAction->execute($report, $photo);
+                            $createdMediaPaths[] = $media->media_path;
+                        }
                     }
+                } catch (\Throwable $e) {
+                    if ($createdMediaPaths !== []) {
+                        Storage::disk('public')->delete($createdMediaPaths);
+                    }
+                    throw $e;
                 }
             }
 

@@ -112,6 +112,15 @@ class AuditLogValidationAndActionTest extends TestCase
         $this->assertArrayHasKey('physical_score', $errors);
         $this->assertArrayHasKey('audit_status', $errors);
         $this->assertArrayHasKey('notes', $errors);
+
+        $futureDateValidator = Validator::make([
+            'inspection_date' => now()->addDays(2)->toDateString(),
+            'physical_score' => 4.0,
+            'audit_status' => AuditLog::STATUS_APPROVED,
+            'notes' => 'Catatan inspeksi tanggal masa depan harus ditolak.',
+        ], $rules, $messages);
+        $this->assertTrue($futureDateValidator->fails());
+        $this->assertArrayHasKey('inspection_date', $futureDateValidator->errors()->toArray());
     }
 
     /**

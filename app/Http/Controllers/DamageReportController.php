@@ -9,6 +9,7 @@ use App\Http\Requests\Reports\StoreDamageReportRequest;
 use App\Http\Requests\Reports\UpdateDamageReportRequest;
 use App\Models\DamageReport;
 use App\Models\FacilityCategory;
+use App\Models\ReportMedia;
 use App\Models\School;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -33,6 +34,13 @@ class DamageReportController extends Controller
         $level = $request->query('level');
 
         $reportsQuery = DamageReport::with(['school.region', 'category', 'reporter'])
+            ->withCount([
+                'media',
+                'media as verified_media_count' => fn ($q) => $q->verifiedLocation(),
+                'media as flagged_gps_media_count' => fn ($q) => $q->whereNotNull('exif_lat')
+                    ->whereNotNull('exif_lng')
+                    ->where('is_verified_location', false),
+            ])
             ->latest('id');
 
         if ($keyword) {
@@ -53,11 +61,17 @@ class DamageReportController extends Controller
 
         $reports = $reportsQuery->paginate(10)->withQueryString();
 
+        $totalMedia = ReportMedia::count();
+        $verifiedMedia = ReportMedia::verifiedLocation()->count();
+
         $kpi = [
             'total' => DamageReport::count(),
             'pending' => DamageReport::pending()->count(),
             'verified' => DamageReport::verified()->count(),
             'urgent' => DamageReport::urgent()->count(),
+            'total_media' => $totalMedia,
+            'verified_media' => $verifiedMedia,
+            'geofence_pct' => $totalMedia > 0 ? round(($verifiedMedia / $totalMedia) * 100, 1) : null,
         ];
 
         return view('reports.index', compact('reports', 'kpi', 'keyword', 'status', 'severity', 'level'));

@@ -24,7 +24,7 @@ class StoreAuditLogRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'inspection_date' => ['required', 'date'],
+            'inspection_date' => ['required', 'date', 'before_or_equal:today'],
             'physical_score' => ['required', 'numeric', 'min:0', 'max:5'],
             'audit_status' => ['required', 'string', Rule::in(AuditLog::STATUSES)],
             'notes' => ['required', 'string', 'min:10', 'max:1000'],
@@ -41,6 +41,7 @@ class StoreAuditLogRequest extends FormRequest
         return [
             'inspection_date.required' => 'Tanggal pelaksanaan inspeksi lapangan wajib diisi.',
             'inspection_date.date' => 'Format tanggal inspeksi tidak valid.',
+            'inspection_date.before_or_equal' => 'Tanggal inspeksi lapangan tidak boleh melebihi hari ini.',
             'physical_score.required' => 'Skor kondisi fisik hasil inspeksi wajib diisi.',
             'physical_score.numeric' => 'Skor kondisi fisik harus berupa angka.',
             'physical_score.min' => 'Skor kondisi fisik minimal adalah 0.0.',

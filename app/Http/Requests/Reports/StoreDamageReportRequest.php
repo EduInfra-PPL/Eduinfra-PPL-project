@@ -7,6 +7,7 @@ use App\Services\Media\ExifExtractionService;
 use App\Services\Spatial\SpatialDistanceService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreDamageReportRequest extends FormRequest
@@ -28,8 +29,8 @@ class StoreDamageReportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'school_id' => ['required', 'integer', 'exists:schools,id'],
-            'category_id' => ['required', 'integer', 'exists:facility_categories,id'],
+            'school_id' => ['required', 'integer', Rule::exists('schools', 'id')->where('is_active', true)],
+            'category_id' => ['required', 'integer', Rule::exists('facility_categories', 'id')->where('is_enabled', true)],
             'title' => ['required', 'string', 'max:200'],
             'description' => ['required', 'string', 'min:10', 'max:1000'],
             'severity_level' => ['required', 'integer', 'min:1', 'max:5'],
@@ -100,9 +101,9 @@ class StoreDamageReportRequest extends FormRequest
     {
         return [
             'school_id.required' => 'Satuan pendidikan (sekolah) wajib dipilih.',
-            'school_id.exists' => 'Sekolah yang dipilih tidak valid atau belum terdaftar.',
+            'school_id.exists' => 'Sekolah yang dipilih tidak valid atau sedang nonaktif.',
             'category_id.required' => 'Kategori komponen fasilitas wajib dipilih.',
-            'category_id.exists' => 'Kategori fasilitas yang dipilih tidak valid.',
+            'category_id.exists' => 'Kategori fasilitas yang dipilih tidak valid atau sedang dinonaktifkan.',
             'title.required' => 'Judul indikasi kerusakan wajib diisi.',
             'title.max' => 'Judul indikasi kerusakan maksimal 200 karakter.',
             'description.required' => 'Deskripsi detail kerusakan fisik wajib diisi.',

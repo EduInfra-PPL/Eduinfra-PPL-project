@@ -156,6 +156,9 @@ class DamageReportTest extends TestCase
         $this->assertTrue(method_exists($report, 'category'));
         $this->assertTrue(method_exists($report, 'reporter'));
         $this->assertTrue(method_exists($report, 'media'));
+        $this->assertTrue(method_exists($report, 'auditLogs'));
+        $this->assertTrue(method_exists($report, 'repairProjects'));
+        $this->assertTrue(method_exists($report, 'repairProject'));
 
         $school = new School();
         $this->assertTrue(method_exists($school, 'damageReports'));
@@ -334,8 +337,170 @@ class DamageReportTest extends TestCase
         $reports = DamageReport::where('title', $uniqueTitle)->get();
         $this->assertCount(1, $reports, 'Double-submit dengan submission_token identik hanya boleh menghasilkan tepat 1 tiket.');
 
-        Cache::forget("damage_report_submit_done:{$token}");
+        Cache::forget("damage_report_submit_done:{$user->id}:{$token}");
         $reports->each->delete();
+    }
+
+    /**
+     * Uji proteksi active-only pada master sekolah/kategori & isolasi submission_token antar user.
+     */
+    public function test_reports_store_enforces_active_master_data_and_per_user_token_scope(): void
+    {
+        $userA = $this->createAuthenticatedUser();
+        $userB = $this->createAuthenticatedUser();
+        $activeSchool = School::active()->first();
+        $activeCategory = FacilityCategory::where('is_enabled', true)->first();
+
+        $inactiveCategory = FacilityCategory::create([
+            'name' => 'Kategori Nonaktif Audit',
+            'sub_category' => 'Uji Hardening',
+            'urgency_weight' => 2,
+            'default_unit' => 'unit',
+            'is_enabled' => false,
+        ]);
+
+        $this->actingAs($userA)->post(route('reports.store'), [
+            'school_id' => $activeSchool->id,
+            'category_id' => $inactiveCategory->id,
+            'title' => 'Laporan Kategori Nonaktif',
+            'description' => 'Harus ditolak karena kategori sedang dinonaktifkan admin.',
+            'severity_level' => 2,
+        ])->assertSessionHasErrors(['category_id']);
+
+        $sharedToken = (string) Str::uuid();
+        $titleA = 'Laporan User A ' . Str::random(5);
+        $titleB = 'Laporan User B ' . Str::random(5);
+
+        $this->actingAs($userA)->post(route('reports.store'), [
+            'school_id' => $activeSchool->id,
+            'category_id' => $activeCategory->id,
+            'title' => $titleA,
+            'description' => 'Laporan pertama dari pengguna A dengan token uji.',
+            'severity_level' => 3,
+            'submission_token' => $sharedToken,
+        ])->assertRedirect(route('reports.index'));
+
+        $this->actingAs($userB)->post(route('reports.store'), [
+            'school_id' => $activeSchool->id,
+            'category_id' => $activeCategory->id,
+            'title' => $titleB,
+            'description' => 'Laporan berbeda dari pengguna B walau kebetulan token sama.',
+            'severity_level' => 3,
+            'submission_token' => $sharedToken,
+        ])->assertRedirect(route('reports.index'));
+
+        $this->assertDatabaseHas('damage_reports', ['title' => $titleA, 'reporter_id' => $userA->id]);
+        $this->assertDatabaseHas('damage_reports', ['title' => $titleB, 'reporter_id' => $userB->id]);
+
+        Cache::forget("damage_report_submit_done:{$userA->id}:{$sharedToken}");
+        Cache::forget("damage_report_submit_done:{$userB->id}:{$sharedToken}");
+    }
+
+    /**
+     * Uji badge validasi EXIF GPS dinamis dan filter status rejected pada halaman index (/reports).
+     */
+    public function test_reports_index_renders_dynamic_exif_badges_and_rejected_filter(): void
+    {
+        $user = $this->createAuthenticatedUser();
+        $school = School::active()->first();
+        $category = FacilityCategory::where('is_enabled', true)->first();
+
+        $reportNoPhoto = DamageReport::create([
+            'ticket_num' => 'RPT-IDX-NOPHOTO-' . Str::random(4),
+            'school_id' => $school->id,
+            'category_id' => $category->id,
+            'reporter_id' => $user->id,
+            'title' => 'Index Tanpa Foto ' . Str::random(4),
+            'description' => 'Pengujian badge Belum Ada Foto di halaman daftar laporan.',
+            'severity_level' => 2,
+            'status' => 'pending',
+        ]);
+
+        $reportValid = DamageReport::create([
+            'ticket_num' => 'RPT-IDX-VALID-' . Str::random(4),
+            'school_id' => $school->id,
+            'category_id' => $category->id,
+            'reporter_id' => $user->id,
+            'title' => 'Index Valid GPS ' . Str::random(4),
+            'description' => 'Pengujian badge Valid geofence di halaman daftar laporan.',
+            'severity_level' => 3,
+            'status' => 'pending',
+        ]);
+        ReportMedia::create([
+            'report_id' => $reportValid->id,
+            'media_path' => 'reports/media/idx_valid.jpg',
+            'file_name' => 'idx_valid.jpg',
+            'file_size' => 1024,
+            'mime_type' => 'image/jpeg',
+            'exif_lat' => -6.9147440,
+            'exif_lng' => 107.6098100,
+            'distance_meters' => 42,
+            'is_verified_location' => true,
+        ]);
+
+        $reportNoGps = DamageReport::create([
+            'ticket_num' => 'RPT-IDX-NOGPS-' . Str::random(4),
+            'school_id' => $school->id,
+            'category_id' => $category->id,
+            'reporter_id' => $user->id,
+            'title' => 'Index Tanpa GPS ' . Str::random(4),
+            'description' => 'Pengujian badge Tanpa GPS di halaman daftar laporan.',
+            'severity_level' => 3,
+            'status' => 'pending',
+        ]);
+        ReportMedia::create([
+            'report_id' => $reportNoGps->id,
+            'media_path' => 'reports/media/idx_nogps.png',
+            'file_name' => 'idx_nogps.png',
+            'file_size' => 1024,
+            'mime_type' => 'image/png',
+            'exif_lat' => null,
+            'exif_lng' => null,
+            'distance_meters' => null,
+            'is_verified_location' => false,
+        ]);
+
+        $reportRejected = DamageReport::create([
+            'ticket_num' => 'RPT-IDX-REJECT-' . Str::random(4),
+            'school_id' => $school->id,
+            'category_id' => $category->id,
+            'reporter_id' => $user->id,
+            'title' => 'Index Rejected Flagged ' . Str::random(4),
+            'description' => 'Pengujian badge Flagged dan filter status ditolak di daftar laporan.',
+            'severity_level' => 4,
+            'status' => 'rejected',
+        ]);
+        ReportMedia::create([
+            'report_id' => $reportRejected->id,
+            'media_path' => 'reports/media/idx_flagged.jpg',
+            'file_name' => 'idx_flagged.jpg',
+            'file_size' => 1024,
+            'mime_type' => 'image/jpeg',
+            'exif_lat' => -6.9000000,
+            'exif_lng' => 107.6000000,
+            'distance_meters' => 1250,
+            'is_verified_location' => false,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('reports.index'));
+        $response->assertOk();
+        $response->assertSee('Belum Ada Foto');
+        $response->assertSee('Valid &le; 250m (1/1)', false);
+        $response->assertSee('Tanpa GPS (1)');
+        $response->assertSee('Flagged &gt;250m (1)', false);
+        $response->assertSee('Laporan Ditolak');
+        $response->assertSee('Rendah (Level 2)');
+        $response->assertSee($reportNoPhoto->created_at->copy()->timezone('Asia/Jakarta')->format('H:i') . ' WIB');
+
+        $filteredResponse = $this->actingAs($user)->get(route('reports.index', ['status' => 'rejected']));
+        $filteredResponse->assertOk();
+        $filteredResponse->assertSee($reportRejected->ticket_num);
+        $filteredResponse->assertDontSee($reportNoPhoto->ticket_num);
+
+        $levelTwoResponse = $this->actingAs($user)->get(route('reports.index', ['severity' => 2]));
+        $levelTwoResponse->assertOk();
+        $levelTwoResponse->assertSee($reportNoPhoto->ticket_num);
+        $levelTwoResponse->assertDontSee($reportRejected->ticket_num);
     }
 }
 

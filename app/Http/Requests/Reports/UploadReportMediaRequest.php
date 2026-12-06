@@ -2,16 +2,19 @@
 
 namespace App\Http\Requests\Reports;
 
+use App\Models\DamageReport;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UploadReportMediaRequest extends FormRequest
 {
     /**
-     * Tentukan apakah pengguna diizinkan mengunggah bukti foto.
+     * Hanya pelapor asli (saat tiket pending) atau Auditor/Admin Dinas yang boleh mengunggah media.
      */
     public function authorize(): bool
     {
-        return true;
+        $report = $this->route('report');
+
+        return $report instanceof DamageReport && $report->canManageMediaBy($this->user());
     }
 
     /**

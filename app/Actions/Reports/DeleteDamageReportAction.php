@@ -20,6 +20,12 @@ class DeleteDamageReportAction
             ]);
         }
 
+        if ($report->repairProjects()->exists()) {
+            throw ValidationException::withMessages([
+                'status' => 'Tiket laporan yang sudah terhubung dengan proyek renovasi tidak dapat dibatalkan.',
+            ]);
+        }
+
         $ticketNumber = $report->ticket_num;
 
         $mediaPaths = DB::transaction(function () use ($report): array {
