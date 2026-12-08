@@ -65,7 +65,7 @@
                 2
             </span>
             <div class="truncate">
-                <span id="stepSub2" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Langkah 2 (PBI-05)</span>
+                <span id="stepSub2" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Langkah 2</span>
                 <span id="stepTitle2" class="block text-xs font-semibold text-slate-600 truncate">2. Unggah Bukti &amp; EXIF</span>
             </div>
         </button>
@@ -690,7 +690,7 @@
         // State Wizard
         let currentStep = 1;
         let selectedFiles = []; // Array of { id, file, name, sizeFormatted, previewUrl, hasGps, gpsLat, gpsLng, distance, isVerifiedLocation, statusLabel }
-        let activePhotoId = null;
+        let activeFocusedPhotoId = null;
         let isSubmitting = false;
 
         // Koordinat Master Sekolah saat ini (default: opsi pertama)
@@ -809,18 +809,14 @@
                     currentMasterCoords.lat = lat;
                     currentMasterCoords.lng = lng;
 
-                    document.getElementById('masterLatDisplay').textContent = `${lat.toFixed(5)}°`;
-                    document.getElementById('masterLngDisplay').textContent = `${lng.toFixed(5)}°`;
+                    document.getElementById('masterLatDisplay').textContent = `${lat.toFixed(6)}`;
+                    document.getElementById('masterLngDisplay').textContent = `${lng.toFixed(6)}`;
 
                     if (window.ReportGeofenceMap) {
                         window.ReportGeofenceMap.setSchoolLocation(lat, lng);
                     }
                 }
             }
-        }
-
-        function hasOutOfRadiusPhotos() {
-            return selectedFiles.some(item => item.hasGps && !item.isVerifiedLocation);
         }
 
         // Navigasi Antar Langkah Wizard (Step 1, Step 2, Step 3)
@@ -861,7 +857,10 @@
             updateStepperUI(step);
 
             if (step === 2 && window.ReportGeofenceMap) {
-                setTimeout(() => window.ReportGeofenceMap.resize(), 80);
+                setTimeout(() => {
+                    window.ReportGeofenceMap.resize();
+                    window.ReportGeofenceMap.recenter();
+                }, 80);
             }
 
             // Jika masuk ke Step 3, sinkronkan data ringkasan
@@ -1008,6 +1007,8 @@
                     sizeFormatted: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
                     previewUrl: previewUrl,
                     hasGps: false,
+                    gpsLat: null,
+                    gpsLng: null,
                     distance: null,
                     isVerifiedLocation: false,
                     statusLabel: 'Mengekstrak EXIF...'
@@ -1032,8 +1033,6 @@
                 input.files = dataTransfer.files;
             }
         }
-
-        let activeFocusedPhotoId = null;
 
         function hasOutOfRadiusPhotos() {
             return selectedFiles.some(item => item.hasGps && item.distance !== null && !item.isVerifiedLocation);
@@ -1069,7 +1068,7 @@
                 stepTab3.classList.toggle('opacity-50', blocked);
                 stepTab3.classList.toggle('cursor-not-allowed', blocked);
             }
-            if (finalSubmitBtn && !isSubmittingForm) {
+            if (finalSubmitBtn && !isSubmitting) {
                 finalSubmitBtn.disabled = blocked;
                 finalSubmitBtn.classList.toggle('opacity-50', blocked);
                 finalSubmitBtn.classList.toggle('cursor-not-allowed', blocked);
@@ -1086,6 +1085,10 @@
 
         // Hapus foto dari antrean
         function removePhoto(id) {
+            const removedItem = selectedFiles.find(item => item.id === id);
+            if (removedItem && removedItem.previewUrl) {
+                URL.revokeObjectURL(removedItem.previewUrl);
+            }
             selectedFiles = selectedFiles.filter(item => item.id !== id);
             if (activeFocusedPhotoId === id) {
                 activeFocusedPhotoId = selectedFiles.length > 0 ? selectedFiles[selectedFiles.length - 1].id : null;
