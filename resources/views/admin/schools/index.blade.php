@@ -5,7 +5,7 @@
     $statusOptions = ['aktif' => 'Aktif', 'nonaktif' => 'Nonaktif'];
 @endphp
 
-<x-layouts.app active="sekolah" title="Profil Sekolah - EduInfra Tracker">
+<x-layouts.app active="master-data" title="Profil Sekolah - EduInfra Tracker">
     <div class="max-w-[1520px] mx-auto px-4 lg:px-6 pb-10">
 
         {{-- Header --}}

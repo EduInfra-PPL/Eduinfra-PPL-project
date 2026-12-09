@@ -69,14 +69,37 @@
                     Matching CSR
                 </a>
 
-                <!-- Master Data -->
-                <a href="#master-data" 
-                   class="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-full transition-all {{ $active === 'master-data' ? 'bg-[#14171F] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white' }}">
-                    <svg class="w-3.5 h-3.5 {{ $active === 'master-data' ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
-                    </svg>
-                    Master Data
-                </a>
+                <!-- Master Data (Domain 1, khusus Admin Dinas): dropdown ke halaman master -->
+                @if (auth()->user()?->role_enum === 'admin_dinas')
+                    <x-ui.dropdown align="left" width="w-60">
+                        <x-slot:trigger>
+                            <button type="button" aria-haspopup="true"
+                                    class="flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-full transition-all {{ $active === 'master-data' ? 'bg-[#14171F] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white' }}">
+                                <svg class="w-3.5 h-3.5 {{ $active === 'master-data' ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+                                </svg>
+                                Master Data
+                                <svg class="w-3 h-3 {{ $active === 'master-data' ? 'text-white/70' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </button>
+                        </x-slot:trigger>
+
+                        <x-slot:content>
+                            @foreach ([
+                                ['admin.schools.index', 'admin/sekolah*', 'building', 'Profil Sekolah'],
+                                ['admin.regions.index', 'admin/wilayah*', 'location', 'Batas Wilayah'],
+                                ['admin.categories.index', 'admin/kategori-fasilitas*', 'table', 'Kategori Fasilitas'],
+                            ] as [$routeName, $pattern, $icon, $label])
+                                <a href="{{ route($routeName) }}"
+                                   class="flex items-center gap-2 px-3 py-2 rounded-xl font-semibold transition-colors {{ request()->is($pattern) ? 'bg-[#FFF2ED] text-[#EA4A18]' : 'text-slate-700 hover:bg-slate-50' }}">
+                                    <x-ui.icon :name="$icon" class="w-4 h-4" />
+                                    {{ $label }}
+                                </a>
+                            @endforeach
+                        </x-slot:content>
+                    </x-ui.dropdown>
+                @endif
 
                 <!-- Renovasi & RAB -->
                 <a href="{{ route('renovasi.index') }}" 
