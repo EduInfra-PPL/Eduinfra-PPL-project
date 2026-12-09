@@ -279,9 +279,9 @@
                             <div class="bg-[#F8FAFC] border border-slate-200/80 rounded-2xl overflow-hidden flex flex-col">
                                 <a href="{{ $media->url }}" target="_blank" rel="noopener noreferrer" class="block aspect-video bg-slate-200 overflow-hidden group relative">
                                     <img src="{{ $media->url }}" alt="{{ $media->file_name }}"
-                                         onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+                                         onerror="this.style.display='none'; this.nextElementSibling.classList.replace('hidden', 'flex');"
                                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                                    <div class="hidden w-full h-full flex items-center justify-center text-[11px] font-semibold text-slate-500 bg-slate-100">
+                                    <div class="hidden w-full h-full items-center justify-center text-[11px] font-semibold text-slate-500 bg-slate-100">
                                         Pratinjau tidak tersedia di disk lokal
                                     </div>
                                 </a>

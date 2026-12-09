@@ -495,4 +495,178 @@ class AuditLogTest extends TestCase
         $this->assertEquals(75.0, $dto['damage_pct']);
         $this->assertStringContainsString('domain4_bridge_proof.jpg', $dto['image_url']);
     }
+
+    /**
+     * [Fase 4B] Uji E2E render halaman detail laporan, link dari /reports, galeri media, lembar inspeksi auditor, & link Domain 3.
+     */
+    public function test_reports_index_links_to_reports_show_and_renders_complete_inspection_flow_e2e(): void
+    {
+        $school = School::active()->first();
+        $category = FacilityCategory::where('is_enabled', true)->first();
+
+        $pelapor = User::factory()->create(['role_enum' => UserRole::PelaporGuru->value]);
+        $auditor = User::factory()->create(['role_enum' => UserRole::AuditorRelawan->value]);
+
+        $report = DamageReport::create([
+            'ticket_num' => 'RPT-4B-E2E-' . Str::random(4),
+            'school_id' => $school->id,
+            'category_id' => $category->id,
+            'reporter_id' => $pelapor->id,
+            'title' => 'Kerusakan Atap E2E Fase 4B',
+            'description' => 'Atap ruang kelas bocor parah dan rangka plafon lapuk membutuhkan verifikasi.',
+            'severity_level' => 5,
+            'status' => 'pending',
+        ]);
+
+        ReportMedia::create([
+            'report_id' => $report->id,
+            'media_path' => 'reports/media/e2e_4b_proof.jpg',
+            'file_name' => 'e2e_4b_proof.jpg',
+            'file_size' => 15360,
+            'mime_type' => 'image/jpeg',
+            'exif_lat' => -6.9147440,
+            'exif_lng' => 107.6098100,
+            'captured_at' => now('Asia/Jakarta'),
+            'distance_meters' => 32,
+            'is_verified_location' => true,
+        ]);
+
+        // 1. Halaman /reports memiliki link Detail Tiket menuju reports.show
+        $this->actingAs($pelapor)
+            ->get(route('reports.index'))
+            ->assertOk()
+            ->assertSee(route('reports.show', $report));
+
+        // 2. Pelapor melihat halaman detail: tombol Koreksi Tiket tampil, form inspeksi auditor tersembunyi
+        $pelaporView = $this->actingAs($pelapor)->get(route('reports.show', $report));
+        $pelaporView->assertOk()
+            ->assertSee($report->ticket_num)
+            ->assertSee('e2e_4b_proof.jpg')
+            ->assertSee('Valid Geofence (32m)')
+            ->assertSee('Koreksi Tiket')
+            ->assertDontSee('Simpan Hasil Inspeksi Audit');
+
+        // 3. Pelapor mengoreksi deskripsi saat tiket masih pending via form standar
+        $this->actingAs($pelapor)
+            ->from(route('reports.show', $report))
+            ->patch(route('reports.update', $report), [
+                'category_id' => $category->id,
+                'title' => 'Kerusakan Atap E2E Terkoreksi',
+                'description' => 'Deskripsi terkoreksi lengkap untuk pengujian E2E halaman detail.',
+                'severity_level' => 4,
+            ])
+            ->assertRedirect(route('reports.show', $report))
+            ->assertSessionHas('success');
+
+        // 4. Auditor membuka halaman detail, melihat form inspeksi, dan mencatat keputusan Approved
+        $this->actingAs($auditor)
+            ->get(route('reports.show', $report))
+            ->assertOk()
+            ->assertSee('Kerusakan Atap E2E Terkoreksi')
+            ->assertSee('Simpan Hasil Inspeksi Audit');
+
+        $this->actingAs($auditor)
+            ->from(route('reports.show', $report))
+            ->post(route('reports.audit-logs.store', $report), [
+                'inspection_date' => now('Asia/Jakarta')->toDateString(),
+                'physical_score' => 4.75,
+                'audit_status' => AuditLog::STATUS_APPROVED,
+                'notes' => 'Visitasi lapangan selesai, kerusakan struktur terkonfirmasi valid.',
+            ])
+            ->assertRedirect(route('reports.show', $report))
+            ->assertSessionHas('success');
+
+        // 5. Setelah verified: halaman detail menampilkan skor 4.75, badge Disetujui, dan menyembunyikan Koreksi Tiket bagi pelapor
+        $this->actingAs($pelapor)
+            ->get(route('reports.show', $report))
+            ->assertOk()
+            ->assertSee('Verified Auditor')
+            ->assertSee('4.75')
+            ->assertSee('Disetujui (Verified)')
+            ->assertDontSee('Koreksi Tiket');
+
+        // 6. Auditor mengoreksi log menjadi Needs_Review
+        $auditLog = $report->auditLogs()->firstOrFail();
+        $this->actingAs($auditor)
+            ->patch(route('reports.audit-logs.update', $auditLog), [
+                'inspection_date' => now('Asia/Jakarta')->toDateString(),
+                'physical_score' => 3.25,
+                'audit_status' => AuditLog::STATUS_NEEDS_REVIEW,
+                'notes' => 'Diperlukan konfirmasi ulang bersama tim teknik dinas.',
+            ])
+            ->assertRedirect(route('reports.show', $report));
+
+        $this->actingAs($auditor)
+            ->get(route('reports.show', $report))
+            ->assertOk()
+            ->assertSee('3.25')
+            ->assertSee('Perlu Tinjauan Ulang');
+
+        // 7. Ketika terhubung ke RepairProject Domain 3 (status in_repair), link proyek & info lock status tampil
+        $report->update(['status' => 'in_repair']);
+        $project = RepairProject::create([
+            'project_code' => 'PRJ-4B-' . Str::random(5),
+            'school_id' => $school->id,
+            'report_id' => $report->id,
+            'title' => 'Renovasi E2E Fase 4B',
+            'description' => 'Pengujian tautan proyek renovasi di halaman detail laporan.',
+            'status' => 'in_progress',
+            'progress_pct' => 10,
+            'target_pct' => 25,
+            'budget_allocated' => 75000000,
+            'budget_spent' => 0,
+        ]);
+
+        $this->actingAs($auditor)
+            ->get(route('reports.show', $report))
+            ->assertOk()
+            ->assertSee($project->project_code)
+            ->assertSee(route('renovasi.projects.show', $project->project_code))
+            ->assertSee('Dalam Renovasi');
+    }
+
+    /**
+     * [Fase 4B] Uji validasi form pada endpoint reports.update & audit-logs.store melalui jalur web standar.
+     */
+    public function test_reports_show_validation_errors_redirect_cleanly_for_web_forms(): void
+    {
+        $school = School::active()->first();
+        $category = FacilityCategory::where('is_enabled', true)->first();
+
+        $pelapor = User::factory()->create(['role_enum' => UserRole::PelaporGuru->value]);
+        $auditor = User::factory()->create(['role_enum' => UserRole::AuditorRelawan->value]);
+
+        $report = DamageReport::create([
+            'ticket_num' => 'RPT-4B-VAL-' . Str::random(4),
+            'school_id' => $school->id,
+            'category_id' => $category->id,
+            'reporter_id' => $pelapor->id,
+            'title' => 'Laporan Uji Validasi Web 4B',
+            'description' => 'Deskripsi valid minimal sepuluh karakter untuk pengujian web error.',
+            'severity_level' => 3,
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($pelapor)
+            ->from(route('reports.show', $report))
+            ->patch(route('reports.update', $report), [
+                'category_id' => $category->id,
+                'title' => '',
+                'description' => 'Pendek',
+                'severity_level' => 9,
+            ])
+            ->assertRedirect(route('reports.show', $report))
+            ->assertSessionHasErrors(['title', 'description', 'severity_level']);
+
+        $this->actingAs($auditor)
+            ->from(route('reports.show', $report))
+            ->post(route('reports.audit-logs.store', $report), [
+                'inspection_date' => now('Asia/Jakarta')->addDays(2)->toDateString(),
+                'physical_score' => 7.5,
+                'audit_status' => 'Invalid',
+                'notes' => 'Pendek',
+            ])
+            ->assertRedirect(route('reports.show', $report))
+            ->assertSessionHasErrors(['inspection_date', 'physical_score', 'audit_status', 'notes']);
+    }
 }
