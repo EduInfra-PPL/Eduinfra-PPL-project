@@ -186,6 +186,18 @@ Semua baris berstatus OK berarti komputer siap dipakai. Baris GAGAL harus diperb
 | Halaman laporan lambat setelah impor | Dropdown sekolah dibatasi 1.000 baris | Ini disengaja. Pencarian sekolah di formulir perlu dibuat terpisah |
 | Data hilang setelah menjalankan test | Test Feature/Unit memakai `RefreshDatabase` dan menghapus tabel | Jangan jalankan `phpunit` terhadap database dev. Siapkan database test terpisah dulu |
 
+### Batas wilayah administratif (PBI-02)
+Halaman admin di `/admin/wilayah` (khusus Admin Dinas) menampilkan poligon wilayah di peta dan menyediakan operasi berikut:
+
+| Metode | URL | Fungsi |
+|---|---|---|
+| GET | `/admin/wilayah` | Daftar wilayah, filter (`q`, `level`, `is_3t`, `category`), peta poligon, detail (`?id=`) |
+| POST | `/admin/wilayah/impor` | Unggah berkas `.geojson`/`.json` (FeatureCollection, maks. 500 fitur), upsert berdasarkan `code` |
+| PATCH | `/admin/wilayah/{id}/prioritas-3t` | Ubah `is_3t_tier` (0/1/2) dan kategori tertinggal/terdepan/terluar |
+| DELETE | `/admin/wilayah/{id}` | Hapus batas wilayah, ditolak bila masih dipakai sekolah |
+
+Endpoint API yang sama tersedia di `/api/v1/regions` (`GET`, `/geojson`, `/lookup`, `/{id}`, `POST /import`, `PATCH /{id}/tier`, `DELETE /{id}`). Ukuran unggahan juga dibatasi `upload_max_filesize` di `php.ini` (bawaan 2 MB).
+
 ### Catatan data
 - Database di setiap komputer terpisah. Data di satu komputer tidak otomatis ada di komputer lain.
 - Untuk melihat data yang sama dengan server tim, buka aplikasi lewat alamat server (misalnya `http://192.168.1.68:8000`) selama server itu berjalan.

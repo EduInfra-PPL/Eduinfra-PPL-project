@@ -78,13 +78,21 @@ class RegionQueryService
      * FeatureCollection wilayah untuk peta/choropleth.
      * $simplify (derajat; 0 = tanpa penyederhanaan) menjaga payload tetap ringan.
      *
-     * @param  array{level?: ?string, code_prefix?: ?string, is_3t?: ?bool, category?: ?string}  $filters
+     * `ids` membatasi ke wilayah tertentu (dipakai peta halaman admin); daftar kosong = tanpa fitur.
+     *
+     * @param  array{level?: ?string, code_prefix?: ?string, is_3t?: ?bool, category?: ?string, ids?: list<int>}  $filters
      * @return array{type: string, features: array<int, mixed>}
      */
     public function geoJson(array $filters, float $simplify): array
     {
         $where = ['boundary_polygon IS NOT NULL'];
         $bindings = [$simplify, $simplify];
+
+        if (array_key_exists('ids', $filters)) {
+            $ids = array_map('intval', $filters['ids']);
+            $where[] = $ids === [] ? 'FALSE' : 'id IN ('.implode(',', array_fill(0, count($ids), '?')).')';
+            array_push($bindings, ...$ids);
+        }
 
         if (filled($filters['level'] ?? null)) {
             $where[] = 'level = ?';
@@ -120,6 +128,31 @@ class RegionQueryService
             'type' => 'FeatureCollection',
             'features' => json_decode($row->features, true),
         ];
+    }
+
+    /**
+     * Angka ringkasan untuk halaman admin batas wilayah.
+     *
+     * @return array{prov: int, kab: int, kec: int, three_t: int, no_boundary: int}
+     */
+    public function stats(): array
+    {
+        $row = DB::selectOne(
+            "SELECT COUNT(*) FILTER (WHERE level = 'prov') AS prov,
+                    COUNT(*) FILTER (WHERE level = 'kab') AS kab,
+                    COUNT(*) FILTER (WHERE level = 'kec') AS kec,
+                    COUNT(*) FILTER (WHERE is_3t) AS three_t,
+                    COUNT(*) FILTER (WHERE boundary_polygon IS NULL) AS no_boundary
+             FROM regions"
+        );
+
+        return array_map('intval', (array) $row);
+    }
+
+    /** Jumlah sekolah yang terikat ke wilayah; wilayah yang masih dipakai tidak bisa dihapus. */
+    public function schoolCount(int $id): int
+    {
+        return DB::table('schools')->where('region_id', $id)->count();
     }
 
     /**

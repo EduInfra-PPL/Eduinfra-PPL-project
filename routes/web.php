@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\FacilityCategoryAdminController;
+use App\Http\Controllers\Admin\RegionAdminController;
 use App\Http\Controllers\Admin\SchoolAdminController;
 use App\Http\Controllers\AidCampaignController;
 use App\Http\Controllers\AidContributionController;
@@ -107,6 +108,14 @@ Route::middleware('auth')->group(function () {
             Route::post('/', [SchoolAdminController::class, 'store'])->name('store');
             Route::put('/{id}', [SchoolAdminController::class, 'update'])->whereNumber('id')->name('update');
             Route::delete('/{id}', [SchoolAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
+        });
+
+        // Batas wilayah administratif dan prioritas 3T (PBI-02 / FR-02)
+        Route::prefix('wilayah')->name('regions.')->group(function () {
+            Route::get('/', [RegionAdminController::class, 'index'])->name('index');
+            Route::post('/impor', [RegionAdminController::class, 'import'])->name('import');
+            Route::patch('/{id}/prioritas-3t', [RegionAdminController::class, 'updatePriority'])->whereNumber('id')->name('priority');
+            Route::delete('/{id}', [RegionAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
         });
 
         // Kategori fasilitas dan bobot urgensi (PBI-03 / FR-03)
