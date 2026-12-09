@@ -11,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Action Class untuk pemrosesan berkas media bukti fisik kerusakan.
@@ -34,6 +35,12 @@ class ProcessReportMediaAction
      */
     public function execute(DamageReport $report, UploadedFile $file): ReportMedia
     {
+        if (in_array($report->status, ['in_repair', 'resolved'], true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Media bukti pada laporan yang sedang dalam renovasi atau sudah selesai tidak dapat ditambahkan.',
+            ]);
+        }
+
         $realPath = $file->getRealPath();
         $originalFileName = $file->getClientOriginalName();
         $fileSize = $file->getSize() ?: 0;
@@ -77,29 +84,34 @@ class ProcessReportMediaAction
             $file->storeAs($relativeDirectory, $randomFileName, 'public');
         }
 
-        // 5. Simpan Record ke Database dalam DB::transaction
-        return DB::transaction(function () use (
-            $report,
-            $relativePath,
-            $originalFileName,
-            $fileSize,
-            $mimeType,
-            $exifData,
-            $distanceMeters,
-            $isVerifiedLocation
-        ) {
-            return ReportMedia::create([
-                'report_id' => $report->id,
-                'media_path' => $relativePath,
-                'file_name' => $originalFileName,
-                'file_size' => $fileSize,
-                'mime_type' => $mimeType,
-                'exif_lat' => $exifData['latitude'],
-                'exif_lng' => $exifData['longitude'],
-                'captured_at' => $exifData['captured_at'],
-                'distance_meters' => $distanceMeters,
-                'is_verified_location' => $isVerifiedLocation,
-            ]);
-        });
+        // 5. Simpan Record ke Database dalam DB::transaction (bersihkan file jika transaksi gagal)
+        try {
+            return DB::transaction(function () use (
+                $report,
+                $relativePath,
+                $originalFileName,
+                $fileSize,
+                $mimeType,
+                $exifData,
+                $distanceMeters,
+                $isVerifiedLocation
+            ) {
+                return ReportMedia::create([
+                    'report_id' => $report->id,
+                    'media_path' => $relativePath,
+                    'file_name' => $originalFileName,
+                    'file_size' => $fileSize,
+                    'mime_type' => $mimeType,
+                    'exif_lat' => $exifData['latitude'],
+                    'exif_lng' => $exifData['longitude'],
+                    'captured_at' => $exifData['captured_at'],
+                    'distance_meters' => $distanceMeters,
+                    'is_verified_location' => $isVerifiedLocation,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            Storage::disk('public')->delete($relativePath);
+            throw $e;
+        }
     }
 }

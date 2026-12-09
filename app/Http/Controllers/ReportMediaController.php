@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Reports\DeleteReportMediaAction;
 use App\Actions\Reports\ProcessReportMediaAction;
 use App\Http\Requests\Reports\UploadReportMediaRequest;
 use App\Models\DamageReport;
@@ -9,7 +10,6 @@ use App\Models\ReportMedia;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Controller untuk pengelolaan berkas media bukti kerusakan fisik (Domain 2: PBI-05).
@@ -48,10 +48,19 @@ class ReportMediaController extends Controller
     /**
      * Hapus berkas media fisik dari disk storage dan baris tabel report_media.
      */
-    public function destroy(Request $request, ReportMedia $media): JsonResponse|RedirectResponse
-    {
-        Storage::disk('public')->delete($media->media_path);
-        $media->delete();
+    public function destroy(
+        Request $request,
+        ReportMedia $media,
+        DeleteReportMediaAction $action
+    ): JsonResponse|RedirectResponse {
+        $report = $media->damageReport;
+        abort_unless(
+            $report instanceof DamageReport && $report->canManageMediaBy($request->user()),
+            403,
+            'Anda tidak berwenang menghapus media bukti laporan ini.'
+        );
+
+        $action->execute($media);
 
         if ($request->wantsJson()) {
             return response()->json([

@@ -75,7 +75,7 @@
                 <span class="text-xs font-bold text-slate-500">Menunggu Visitasi</span>
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold text-amber-700 bg-amber-50 rounded-full border border-amber-200/60">
                     <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 6 12 12 16 14"/></svg>
-                    SLA 3 Hari
+                    {{ ($kpi['total'] ?? 0) > 0 ? round((($kpi['pending'] ?? 0) / $kpi['total']) * 100) . '% Total' : 'Siap Audit' }}
                 </span>
             </div>
             <div>
@@ -101,7 +101,13 @@
                     <span class="text-3xl font-extrabold text-[#14171F] tracking-tight">{{ number_format($kpi['verified'] ?? 0) }}</span>
                     <span class="text-sm font-semibold text-slate-500">Sekolah</span>
                 </div>
-                <p class="text-[11px] font-medium text-slate-400 mt-1">Integritas data geospasial 98.4%</p>
+                <p class="text-[11px] font-medium text-slate-400 mt-1">
+                    @if (($kpi['geofence_pct'] ?? null) !== null)
+                        Integritas geofence foto {{ $kpi['geofence_pct'] }}% ({{ $kpi['verified_media'] }}/{{ $kpi['total_media'] }})
+                    @else
+                        Terverifikasi resmi tim auditor lapangan
+                    @endif
+                </p>
             </div>
         </div>
 
@@ -185,6 +191,10 @@
                            class="px-3 py-1 text-xs rounded-full transition-colors {{ $status === 'resolved' ? 'bg-[#14171F] text-white font-bold shadow-xs' : 'bg-[#F8FAFC] hover:bg-slate-100 text-slate-600 border border-slate-200/70 font-medium' }}">
                             Selesai Ditangani
                         </a>
+                        <a href="{{ route('reports.index', array_merge(request()->query(), ['status' => 'rejected'])) }}" 
+                           class="px-3 py-1 text-xs rounded-full transition-colors {{ $status === 'rejected' ? 'bg-rose-600 text-white font-bold shadow-xs' : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold' }}">
+                            Ditolak
+                        </a>
                     </div>
 
                     <!-- Jenjang Filter -->
@@ -229,6 +239,10 @@
                            class="px-3 py-1 text-xs rounded-full transition-colors {{ $severity == 3 ? 'bg-amber-600 text-white font-bold shadow-xs' : 'bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-semibold' }}">
                             Waspada (Level 3)
                         </a>
+                        <a href="{{ route('reports.index', array_merge(request()->query(), ['severity' => 2])) }}" 
+                           class="px-3 py-1 text-xs rounded-full transition-colors {{ $severity == 2 ? 'bg-sky-600 text-white font-bold shadow-xs' : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold' }}">
+                            Rendah (Level 2)
+                        </a>
                         <a href="{{ route('reports.index', array_merge(request()->query(), ['severity' => 1])) }}" 
                            class="px-3 py-1 text-xs rounded-full transition-colors {{ $severity == 1 ? 'bg-emerald-600 text-white font-bold shadow-xs' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold' }}">
                             Ringan (Level 1)
@@ -249,13 +263,13 @@
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="bg-[#F8FAFC] border-b border-slate-100 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
-                        <th class="py-3.5 px-4 sm:px-6">No. Tiket</th>
-                        <th class="py-3.5 px-4">Satuan Pendidikan &amp; Wilayah</th>
-                        <th class="py-3.5 px-4">Komponen Fasilitas &amp; Indikasi</th>
-                        <th class="py-3.5 px-4">Validasi EXIF GPS</th>
-                        <th class="py-3.5 px-4">Status Laporan</th>
-                        <th class="py-3.5 px-4">Tanggal Input</th>
-                        <th class="py-3.5 px-4 sm:px-6 text-center">Aksi</th>
+                        <th class="py-3.5 px-3 sm:px-4 whitespace-nowrap">No. Tiket</th>
+                        <th class="py-3.5 px-3 sm:px-4">Satuan Pendidikan &amp; Wilayah</th>
+                        <th class="py-3.5 px-3 sm:px-4">Komponen Fasilitas &amp; Indikasi</th>
+                        <th class="py-3.5 px-3 sm:px-4 whitespace-nowrap">Validasi EXIF GPS</th>
+                        <th class="py-3.5 px-3 sm:px-4 whitespace-nowrap">Status Laporan</th>
+                        <th class="py-3.5 px-3 sm:px-4 whitespace-nowrap">Tanggal Input</th>
+                        <th class="py-3.5 px-3 sm:px-4 text-center whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-xs">
@@ -264,104 +278,130 @@
                         <tr class="hover:bg-slate-50/60 transition-colors">
                             
                             <!-- No. Tiket -->
-                            <td class="py-4 px-4 sm:px-6">
-                                <span class="inline-block px-2.5 py-1 text-xs font-bold font-mono text-slate-700 bg-slate-100 rounded-lg">
+                            <td class="py-4 px-3 sm:px-4 whitespace-nowrap">
+                                <span class="inline-block whitespace-nowrap px-2.5 py-1 text-xs font-bold font-mono text-slate-700 bg-slate-100 rounded-lg">
                                     #{{ $report->ticket_num }}
                                 </span>
                             </td>
 
                             <!-- Satuan Pendidikan & Wilayah -->
-                            <td class="py-4 px-4">
-                                <div class="font-extrabold text-slate-900 leading-tight">
+                            <td class="py-4 px-3 sm:px-4 min-w-[190px] max-w-[240px]">
+                                <div class="font-extrabold text-slate-900 leading-tight truncate" title="{{ $report->school->name ?? 'Satuan Pendidikan' }}">
                                     {{ $report->school->name ?? 'Satuan Pendidikan' }}
                                 </div>
-                                <div class="flex items-center gap-1.5 text-[11px] text-slate-500 mt-1">
-                                    <span>NPSN: {{ $report->school->npsn ?? '-' }}</span>
+                                <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-500 mt-1">
+                                    <span class="whitespace-nowrap">NPSN: {{ $report->school->npsn ?? '-' }}</span>
                                     <span>&bull;</span>
-                                    <span>{{ $report->school->region->name ?? 'Nasional' }}</span>
+                                    <span class="truncate max-w-[130px]" title="{{ $report->school->region->name ?? 'Nasional' }}">{{ $report->school->region->name ?? 'Nasional' }}</span>
                                     <span>&bull;</span>
                                     @php
                                         $tier = $report->school->region->is_3t_tier ?? 0;
                                     @endphp
-                                    <span class="px-1.5 py-0.5 text-[10px] font-bold rounded {{ $tier > 0 ? 'text-amber-800 bg-amber-50 border border-amber-200' : 'text-slate-600 bg-slate-100' }}">
+                                    <span class="whitespace-nowrap shrink-0 px-1.5 py-0.5 text-[10px] font-bold rounded {{ $tier > 0 ? 'text-amber-800 bg-amber-50 border border-amber-200' : 'text-slate-600 bg-slate-100' }}">
                                         {{ $tier > 0 ? "3T Tier-{$tier}" : 'Non-3T' }}
                                     </span>
                                 </div>
                             </td>
 
                             <!-- Komponen Fasilitas & Judul -->
-                            <td class="py-4 px-4">
-                                <div class="font-bold text-slate-800">
+                            <td class="py-4 px-3 sm:px-4 min-w-[180px] max-w-[230px]">
+                                <div class="font-bold text-slate-800 truncate" title="{{ $report->category->name ?? 'Fasilitas Umum' }}">
                                     {{ $report->category->name ?? 'Fasilitas Umum' }}
                                 </div>
-                                <div class="text-[11px] text-slate-500 truncate max-w-xs mt-0.5 font-medium" title="{{ $report->title }}">
+                                <div class="text-[11px] text-slate-500 truncate mt-0.5 font-medium" title="{{ $report->title }}">
                                     {{ $report->title }}
                                 </div>
                                 <div class="mt-1">
                                     @if ($report->severity_level == 5)
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-full">
-                                            <svg class="w-2.5 h-2.5 text-rose-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                                        <span class="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-full">
+                                            <svg class="w-2.5 h-2.5 text-rose-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
                                             Level 5 &ndash; Kritis
                                         </span>
                                     @elseif ($report->severity_level == 4)
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-full">
+                                        <span class="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-full">
                                             Level 4 &ndash; Rusak Berat
                                         </span>
                                     @elseif ($report->severity_level == 3)
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-slate-700 bg-slate-100 rounded-full">
+                                        <span class="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-[10px] font-semibold text-slate-700 bg-slate-100 rounded-full">
                                             Level 3 &ndash; Sedang
                                         </span>
                                     @else
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full">
+                                        <span class="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full">
                                             Level {{ $report->severity_level }} &ndash; Ringan
                                         </span>
                                     @endif
                                 </div>
                             </td>
 
-                            <!-- Validasi EXIF GPS (PBI-05 Ready Badge) -->
-                            <td class="py-4 px-4">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-full">
-                                    <svg class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
-                                    Valid &lt; 250m
-                                </span>
+                            <!-- Validasi EXIF GPS (Dinamis dari agregat report_media) -->
+                            <td class="py-4 px-3 sm:px-4 whitespace-nowrap">
+                                @if (($report->media_count ?? 0) === 0)
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200/80 rounded-full">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
+                                        Belum Ada Foto
+                                    </span>
+                                @elseif (($report->flagged_gps_media_count ?? 0) > 0)
+                                    <span title="{{ $report->flagged_gps_media_count }} foto melampaui radius >250m" class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200/80 rounded-full">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+                                        Flagged &gt;250m ({{ $report->flagged_gps_media_count }})
+                                    </span>
+                                @elseif (($report->verified_media_count ?? 0) > 0)
+                                    <span title="{{ $report->verified_media_count }} dari {{ $report->media_count }} foto terverifikasi geofence" class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-full">
+                                        <svg class="w-3 h-3 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
+                                        Valid &le; 250m ({{ $report->verified_media_count }}/{{ $report->media_count }})
+                                    </span>
+                                @else
+                                    <span title="{{ $report->media_count }} foto tanpa metadata EXIF GPS" class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 rounded-full">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
+                                        Tanpa GPS ({{ $report->media_count }})
+                                    </span>
+                                @endif
                             </td>
 
                             <!-- Status Laporan -->
-                            <td class="py-4 px-4">
+                            <td class="py-4 px-3 sm:px-4 whitespace-nowrap">
                                 @if ($report->status === 'pending')
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 rounded-full">
-                                        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                                        Pending Visitasi Lapangan
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 rounded-full">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+                                        Pending Visitasi
                                     </span>
                                 @elseif ($report->status === 'verified')
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-full">
-                                        <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 rounded-full">
+                                        <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                         Verified Lapangan
                                     </span>
+                                @elseif ($report->status === 'rejected')
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[11px] font-semibold text-rose-800 bg-rose-50 border border-rose-200/80 rounded-full">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0"></span>
+                                        Laporan Ditolak
+                                    </span>
                                 @elseif ($report->status === 'in_repair')
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200/80 rounded-full">
-                                        <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[11px] font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200/80 rounded-full">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0"></span>
                                         Dalam Perbaikan CSR
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-semibold text-slate-700 bg-slate-100 rounded-full">
+                                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 rounded-full">
                                         {{ $report->status_label }}
                                     </span>
                                 @endif
                             </td>
 
-                            <!-- Tanggal Input -->
-                            <td class="py-4 px-4 whitespace-nowrap">
-                                <div class="font-semibold text-slate-800">{{ $report->created_at->format('d M Y') }}</div>
-                                <div class="text-[11px] text-slate-400">{{ $report->created_at->format('H:i') }} WIB</div>
+                            <!-- Tanggal Input (Konversi Eksplisit ke Asia/Jakarta / WIB) -->
+                            <td class="py-4 px-3 sm:px-4 whitespace-nowrap">
+                                @php
+                                    $createdAtWib = $report->created_at->copy()->timezone('Asia/Jakarta');
+                                @endphp
+                                <div class="font-semibold text-slate-800">{{ $createdAtWib->format('d M Y') }}</div>
+                                <div class="text-[11px] text-slate-400">{{ $createdAtWib->format('H:i') }} WIB</div>
                             </td>
 
                             <!-- Aksi -->
-                            <td class="py-4 px-4 sm:px-6 text-center">
-                                <button type="button" class="px-3.5 py-1.5 text-xs font-bold text-slate-800 hover:text-white bg-white hover:bg-[#14171F] border border-slate-300 rounded-full transition-colors shadow-xs">
+                            <td class="py-4 px-3 sm:px-4 text-center whitespace-nowrap">
+                                <a href="{{ route('reports.show', $report) }}"
+                                   class="inline-flex items-center justify-center whitespace-nowrap px-3.5 py-1.5 text-xs font-bold text-slate-800 hover:text-white bg-white hover:bg-[#14171F] border border-slate-300 rounded-full transition-colors shadow-xs">
                                     Detail Tiket
-                                </button>
+                                </a>
                             </td>
 
                         </tr>

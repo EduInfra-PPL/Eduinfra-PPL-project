@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\FacilityCategoryAdminController;
 use App\Http\Controllers\Admin\SchoolAdminController;
 use App\Http\Controllers\AidCampaignController;
 use App\Http\Controllers\AidContributionController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DisbursementController;
 use App\Http\Controllers\Auth\RegistrationApprovalController;
 use App\Http\Controllers\Auth\RegistrationController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\DamageReportController;
 use App\Http\Controllers\Renovasi\RenovasiController;
 use App\Http\Controllers\ReportMediaController;
 use App\Http\Middleware\EnsureAdminDinas;
+use App\Http\Middleware\EnsureAuditorOrAdmin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -34,15 +36,25 @@ Route::middleware('auth')->group(function () {
         return view('dashboard');
     })->name('dashboard');
 
-    // Domain 2: Pelaporan & Verifikasi (PBI-04 & PBI-05)
+    // Domain 2: Pelaporan & Verifikasi (PBI-04, PBI-05 & PBI-06)
     Route::prefix('reports')->name('reports.')->group(function () {
         Route::get('/', [DamageReportController::class, 'index'])->name('index');
         Route::get('/create', [DamageReportController::class, 'create'])->name('create');
         Route::post('/', [DamageReportController::class, 'store'])->name('store');
+        Route::get('/{report}', [DamageReportController::class, 'show'])->whereNumber('report')->name('show');
+        Route::patch('/{report}', [DamageReportController::class, 'update'])->whereNumber('report')->name('update');
+        Route::delete('/{report}', [DamageReportController::class, 'destroy'])->whereNumber('report')->name('destroy');
 
         // PBI-05: Unggahan Media & Validasi EXIF GPS
-        Route::post('/{report}/media', [ReportMediaController::class, 'store'])->name('media.store');
-        Route::delete('/media/{media}', [ReportMediaController::class, 'destroy'])->name('media.destroy');
+        Route::post('/{report}/media', [ReportMediaController::class, 'store'])->whereNumber('report')->name('media.store');
+        Route::delete('/media/{media}', [ReportMediaController::class, 'destroy'])->whereNumber('media')->name('media.destroy');
+
+        // PBI-06: Lembar Inspeksi & Log Verifikasi Audit (Khusus Auditor/Relawan & Admin Dinas)
+        Route::middleware(EnsureAuditorOrAdmin::class)->group(function () {
+            Route::post('/{report}/audit-logs', [AuditLogController::class, 'store'])->whereNumber('report')->name('audit-logs.store');
+            Route::patch('/audit-logs/{auditLog}', [AuditLogController::class, 'update'])->whereNumber('auditLog')->name('audit-logs.update');
+            Route::delete('/audit-logs/{auditLog}', [AuditLogController::class, 'destroy'])->whereNumber('auditLog')->name('audit-logs.destroy');
+        });
     });
 
     // Domain 3: Manajemen Renovasi, RAB & Rekanan Vendor (Fakhira - PBI-07, PBI-08 & PBI-09)

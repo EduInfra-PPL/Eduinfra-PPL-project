@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Model DamageReport - Tabel damage_reports (PBI-04 / FR-04).
@@ -81,6 +83,30 @@ class DamageReport extends Model
     public function media(): HasMany
     {
         return $this->hasMany(ReportMedia::class, 'report_id');
+    }
+
+    /**
+     * Riwayat log verifikasi dan inspeksi fisik oleh auditor (Domain 2: PBI-06).
+     */
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class, 'report_id');
+    }
+
+    /**
+     * Proyek renovasi Domain 3 yang berasal dari laporan kerusakan ini (PBI-07).
+     */
+    public function repairProjects(): HasMany
+    {
+        return $this->hasMany(RepairProject::class, 'report_id');
+    }
+
+    /**
+     * Proyek renovasi utama terbaru yang terhubung dengan laporan ini.
+     */
+    public function repairProject(): HasOne
+    {
+        return $this->hasOne(RepairProject::class, 'report_id')->latestOfMany();
     }
 
     /*
@@ -169,6 +195,41 @@ class DamageReport extends Model
             'resolved' => 'Renovasi Selesai',
             default => ucfirst($this->status),
         };
+    }
+
+    /**
+     * Cek apakah pengguna berhak mengoreksi/membatalkan tiket laporan (pelapor asli atau Admin Dinas).
+     */
+    public function isManageableBy(?User $user): bool
+    {
+        if ($user === null || ! ($user->is_verified ?? true)) {
+            return false;
+        }
+
+        if ($user->role_enum === UserRole::AdminDinas->value) {
+            return true;
+        }
+
+        return $this->reporter_id !== null && (int) $this->reporter_id === (int) $user->id;
+    }
+
+    /**
+     * Cek apakah pengguna berhak mengunggah/menghapus media bukti pada laporan ini.
+     * Auditor/Admin Dinas diizinkan untuk inspeksi; pelapor asli hanya saat tiket masih pending.
+     */
+    public function canManageMediaBy(?User $user): bool
+    {
+        if ($user === null || ! ($user->is_verified ?? true)) {
+            return false;
+        }
+
+        if ($user->canPerformFieldAudit()) {
+            return true;
+        }
+
+        return $this->status === 'pending'
+            && $this->reporter_id !== null
+            && (int) $this->reporter_id === (int) $user->id;
     }
 }
 

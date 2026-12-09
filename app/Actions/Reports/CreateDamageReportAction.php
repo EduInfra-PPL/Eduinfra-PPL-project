@@ -4,7 +4,9 @@ namespace App\Actions\Reports;
 
 use App\Models\DamageReport;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class CreateDamageReportAction
 {
@@ -14,13 +16,56 @@ class CreateDamageReportAction
 
     /**
      * Eksekusi penyimpanan laporan kerusakan baru dengan nomor tiket unik.
-     * Sesuai standar arsitektur AGENT_RULE.md: dibungkus DB::transaction.
+     * Dilengkapi idempotency lock (anti double-submit) & DB::transaction (AGENT_RULE.md).
      *
      * @param array<string, mixed> $data
      */
     public function execute(array $data): DamageReport
     {
+        $token = $data['submission_token'] ?? null;
+
+        if (! empty($token)) {
+            $actorScope = auth()->id() ?? ($data['reporter_id'] ?? 'guest');
+            $doneKey = "damage_report_submit_done:{$actorScope}:{$token}";
+
+            if ($existingId = Cache::get($doneKey)) {
+                $existing = DamageReport::find($existingId);
+                if ($existing) {
+                    return $existing;
+                }
+            }
+
+            return Cache::lock("damage_report_submit_lock:{$actorScope}:{$token}", 30)
+                ->block(15, function () use ($data, $doneKey): DamageReport {
+                    if ($existingId = Cache::get($doneKey)) {
+                        $existing = DamageReport::find($existingId);
+                        if ($existing) {
+                            return $existing;
+                        }
+                    }
+
+                    $report = $this->createReportInTransaction($data);
+                    Cache::put($doneKey, $report->id, now()->addMinutes(5));
+
+                    return $report;
+                });
+        }
+
+        return $this->createReportInTransaction($data);
+    }
+
+    /**
+     * Jalankan transaksi atomik pembuatan tiket laporan dan pemrosesan media.
+     *
+     * @param array<string, mixed> $data
+     */
+    protected function createReportInTransaction(array $data): DamageReport
+    {
         return DB::transaction(function () use ($data) {
+            if (DB::getDriverName() === 'pgsql') {
+                DB::statement('SELECT pg_advisory_xact_lock(20260401)');
+            }
+
             $year = date('Y');
             $ticketNum = $this->generateUniqueTicketNumber($year);
 
@@ -36,11 +81,22 @@ class CreateDamageReportAction
             ]);
 
             // Jika terdapat berkas foto bukti fisik yang dilampirkan (PBI-05)
-            if (!empty($data['photos']) && is_array($data['photos']) && $this->mediaAction) {
-                foreach ($data['photos'] as $photo) {
-                    if ($photo instanceof UploadedFile) {
-                        $this->mediaAction->execute($report, $photo);
+            if (! empty($data['photos']) && is_array($data['photos'])) {
+                $mediaAction = $this->mediaAction ?? app(ProcessReportMediaAction::class);
+                $createdMediaPaths = [];
+
+                try {
+                    foreach ($data['photos'] as $photo) {
+                        if ($photo instanceof UploadedFile) {
+                            $media = $mediaAction->execute($report, $photo);
+                            $createdMediaPaths[] = $media->media_path;
+                        }
                     }
+                } catch (\Throwable $e) {
+                    if ($createdMediaPaths !== []) {
+                        Storage::disk('public')->delete($createdMediaPaths);
+                    }
+                    throw $e;
                 }
             }
 
@@ -50,18 +106,16 @@ class CreateDamageReportAction
 
     /**
      * Generate format nomor tiket standar: RPT-YYYY-XXXX (contoh: RPT-2026-0892).
+     * Memakai MAX(id) + 1 di bawah advisory lock agar bebas bentrok & penimpaan saat race condition.
      */
     protected function generateUniqueTicketNumber(string $year): string
     {
-        do {
-            $count = DamageReport::whereYear('created_at', $year)->count() + 1;
-            $randomSuffix = str_pad((string) $count, 4, '0', STR_PAD_LEFT);
-            $candidate = "RPT-{$year}-{$randomSuffix}";
+        $sequence = ((int) (DamageReport::max('id') ?? 0)) + 1;
 
-            // Jika ada bentrok kode unik, tambahkan digit acak
-            if (DamageReport::where('ticket_num', $candidate)->exists()) {
-                $candidate = "RPT-{$year}-" . strtoupper(bin2hex(random_bytes(2)));
-            }
+        do {
+            $suffix = str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
+            $candidate = "RPT-{$year}-{$suffix}";
+            $sequence++;
         } while (DamageReport::where('ticket_num', $candidate)->exists());
 
         return $candidate;

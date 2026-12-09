@@ -65,7 +65,7 @@
                 2
             </span>
             <div class="truncate">
-                <span id="stepSub2" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Langkah 2 (PBI-05)</span>
+                <span id="stepSub2" class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Langkah 2</span>
                 <span id="stepTitle2" class="block text-xs font-semibold text-slate-600 truncate">2. Unggah Bukti &amp; EXIF</span>
             </div>
         </button>
@@ -86,6 +86,7 @@
     <!-- MAIN FORM WRAPPER (MULTIPART FORM FOR STEP 1, STEP 2 & STEP 3) -->
     <form method="POST" action="{{ route('reports.store') }}" enctype="multipart/form-data" id="damageReportForm">
         @csrf
+        <input type="hidden" name="submission_token" id="submissionTokenInput" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
 
         <!-- MAIN FORM GRID (2 COLUMNS: LEFT 7 COLS, RIGHT 5 COLS) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -138,8 +139,8 @@
                                         data-level="{{ $school->educational_level }}"
                                         data-tier="{{ $school->region->is_3t_tier ?? 1 }}"
                                         data-address="{{ $school->address ?? 'Lokasi Sekolah' }}"
-                                        data-lat="{{ $school->latitude ?? ($school->getCoordinatesLatLng()['latitude'] ?? 1.1892) }}"
-                                        data-lng="{{ $school->longitude ?? ($school->getCoordinatesLatLng()['longitude'] ?? 109.3218) }}"
+                                        data-lat="{{ $school->latitude ?? 1.1892 }}"
+                                        data-lng="{{ $school->longitude ?? 109.3218 }}"
                                         {{ old('school_id', $loop->first ? $school->id : '') == $school->id ? 'selected' : '' }}
                                     >
                                         {{ $school->npsn }} &mdash; {{ $school->name }} ({{ $school->region->name ?? 'Nasional' }})
@@ -426,13 +427,30 @@
                         </div>
                     </div>
 
+                    <!-- Alert Blokir Radius Geofence > 250m -->
+                    <div id="geofenceBlockAlert" class="hidden p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-3">
+                        <div class="w-7 h-7 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.28 7.22a.75.75 0 00-1.06 1.06L8.94 10l-1.72 1.72a.75.75 0 101.06 1.06L10 11.06l1.72 1.72a.75.75 0 101.06-1.06L11.06 10l1.72-1.72a.75.75 0 00-1.06-1.06L10 8.94 8.28 7.22z" clip-rule="evenodd"/></svg>
+                        </div>
+                        <div class="text-xs text-rose-800 leading-relaxed">
+                            <strong class="block font-extrabold">Tiket Tidak Dapat Diterbitkan (Di Luar Radius 250m)</strong>
+                            <span id="geofenceBlockReason">Terdapat foto dengan koordinat GPS di luar toleransi geofence 250 meter dari titik sekolah. Hapus foto tersebut atau unggah foto yang diambil di lokasi sekolah.</span>
+                        </div>
+                    </div>
+
+                    <!-- Alert Info Foto Tanpa GPS (Flagged) -->
+                    <div id="noGpsWarningAlert" class="hidden p-3 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-2.5 text-xs text-amber-800">
+                        <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                        <span>Foto tanpa metadata GPS tetap dapat dikirim dan otomatis ditandai <strong>Flagged</strong> untuk verifikasi manual oleh auditor lapangan.</span>
+                    </div>
+
                     <!-- Step 2 Navigation Buttons -->
                     <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
                         <button type="button" onclick="goToStep(1)" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 rounded-full transition-colors cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg>
                             <span>Kembali ke Langkah 1</span>
                         </button>
-                        <button type="button" onclick="goToStep(3)" class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#14171F] hover:bg-slate-800 text-white text-xs font-bold rounded-full transition-colors shadow-xs cursor-pointer">
+                        <button type="button" id="step2NextBtn" onclick="goToStep(3)" class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#14171F] hover:bg-slate-800 text-white text-xs font-bold rounded-full transition-colors shadow-xs cursor-pointer">
                             <span>Lanjut ke Langkah 3: Verifikasi &amp; Terbitkan</span>
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
                         </button>
@@ -499,7 +517,7 @@
 
                     <!-- Step 3 Navigation Buttons -->
                     <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
-                        <button type="button" onclick="goToStep(2)" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 rounded-full transition-colors cursor-pointer">
+                        <button type="button" id="step3BackBtn" onclick="goToStep(2)" class="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 rounded-full transition-colors cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg>
                             <span>Kembali ke Langkah 2</span>
                         </button>
@@ -536,66 +554,69 @@
                         </span>
                     </div>
 
-                    <!-- Coordinates Value Box -->
-                    <div class="grid grid-cols-2 gap-3 p-3 bg-[#F8FAFC] rounded-2xl border border-slate-200/70">
-                        <div>
-                            <span class="block text-[10px] font-bold text-slate-400 uppercase">Latitude (Lintang)</span>
-                            <span class="text-xs font-mono font-bold text-slate-900 mt-0.5 block" id="masterLatDisplay">
-                                {{ number_format($schools->first()->latitude ?? ($schools->first()->getCoordinatesLatLng()['latitude'] ?? 1.1892), 4) }}&deg;
-                            </span>
+                    @php
+                        $initialLat = (float) ($schools->first()->latitude ?? 1.1892);
+                        $initialLng = (float) ($schools->first()->longitude ?? 109.3218);
+                    @endphp
+
+                    <!-- Coordinates Comparison Value Box (Sekolah vs Foto EXIF) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="p-3 bg-[#FFF8F5] rounded-2xl border border-[#FFD9CC]">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <span class="w-2 h-2 rounded-full bg-[#FF5C2A]"></span>
+                                <span class="text-[10px] font-bold text-[#FF5C2A] uppercase tracking-wide">Aktual Sekolah (WGS84)</span>
+                            </div>
+                            <div class="text-[11px] font-mono font-bold text-slate-900 space-y-0.5">
+                                <div>Lat: <span id="masterLatDisplay">{{ number_format($initialLat, 5) }}&deg;</span></div>
+                                <div>Lng: <span id="masterLngDisplay">{{ number_format($initialLng, 5) }}&deg;</span></div>
+                            </div>
                         </div>
-                        <div>
-                            <span class="block text-[10px] font-bold text-slate-400 uppercase">Longitude (Bujur)</span>
-                            <span class="text-xs font-mono font-bold text-slate-900 mt-0.5 block" id="masterLngDisplay">
-                                {{ number_format($schools->first()->longitude ?? ($schools->first()->getCoordinatesLatLng()['longitude'] ?? 109.3218), 4) }}&deg;
-                            </span>
+
+                        <div class="p-3 bg-[#F8FAFC] rounded-2xl border border-slate-200/80" id="photoCoordsBox">
+                            <div class="flex items-center gap-1.5 mb-1">
+                                <span id="photoCoordsDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wide">Aktual Foto (EXIF GPS)</span>
+                            </div>
+                            <div class="text-[11px] font-mono font-bold text-slate-800 space-y-0.5">
+                                <div>Lat: <span id="photoLatDisplay">-</span></div>
+                                <div>Lng: <span id="photoLngDisplay">-</span></div>
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Map Visualizer Interactive Radar Widget (Radius 250m Geofence) -->
-                    <div class="relative w-full h-48 rounded-2xl bg-[#EAF0F6] overflow-hidden border border-slate-200 flex flex-col justify-between p-3 select-none">
+                    <!-- Real Map Comparison Container (MapTiler SDK + 250m Geodesic Circle) -->
+                    <div class="relative w-full h-60 rounded-2xl bg-[#DCE7F3] overflow-hidden border border-slate-200 flex flex-col justify-between p-2.5 select-none" id="radarViewport">
                         
+                        <!-- Real Map Canvas -->
+                        <div 
+                            id="reportGeofenceMap" 
+                            class="w-full h-full absolute inset-0 z-0"
+                            data-lat="{{ number_format($initialLat, 6, '.', '') }}"
+                            data-lng="{{ number_format($initialLng, 6, '.', '') }}"
+                        ></div>
+
                         <!-- Top Info overlay -->
-                        <div class="flex items-center justify-between z-10 text-[10px]">
-                            <span class="px-2 py-0.5 rounded-md font-bold bg-[#14171F] text-white" id="radarRegionBadge">
+                        <div class="flex items-center justify-between z-10 text-[10px] pointer-events-none">
+                            <span class="px-2 py-0.5 rounded-md font-bold bg-[#14171F]/90 text-white shadow-xs" id="radarRegionBadge">
                                 {{ $schools->first()->region->name ?? 'Wilayah 3T' }}
                             </span>
-                            <span class="px-2 py-0.5 rounded-md font-bold bg-white/90 text-slate-700 shadow-xs" id="radarGnssAccuracy">
-                                GNSS WGS84: 99.4%
-                            </span>
-                        </div>
-
-                        <!-- Radar Buffer Graphics -->
-                        <div class="absolute inset-0 flex items-center justify-center pointer-events-none" id="radarViewport">
-                            <!-- 250m Buffer Circle Radar -->
-                            <div class="relative w-36 h-36 rounded-full border-2 border-dashed border-emerald-500/60 bg-emerald-500/10 flex items-center justify-center shadow-inner">
-                                <span class="absolute -top-3 text-[9px] font-bold text-emerald-800 bg-white/90 px-1.5 py-0.2 rounded border border-emerald-200 shadow-xs">
-                                    Radius 250m Buffer
+                            <div class="flex items-center gap-1.5 pointer-events-auto">
+                                <button type="button" onclick="window.ReportGeofenceMap?.recenter()" class="px-2 py-0.5 rounded-md font-bold bg-white/95 hover:bg-white text-slate-700 shadow-xs border border-slate-200 cursor-pointer" title="Pusatkan Peta">
+                                    Pusat Peta
+                                </button>
+                                <span class="px-2 py-0.5 rounded-md font-bold bg-white/95 text-emerald-700 shadow-xs border border-emerald-200" id="radarGnssAccuracy">
+                                    Buffer 250m
                                 </span>
-                                
-                                <!-- Dashed Crosshair line -->
-                                <div class="absolute w-full h-[1px] bg-slate-400/40 border-t border-dashed border-slate-400"></div>
-                                <div class="absolute h-full w-[1px] bg-slate-400/40 border-l border-dashed border-slate-400"></div>
-
-                                <!-- School Center Pin (Oranye) -->
-                                <div class="w-7 h-7 rounded-full bg-[#FF5C2A] text-white flex items-center justify-center shadow-lg border-2 border-white z-10" title="Titik Master Sekolah">
-                                    <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8.25M15.75 21v-8.25M8.25 21v-8.25M3 9l9-6 9 6m-1.5 12V10.333A48.243 48.243 0 0012 9.75c-2.551 0-5.056.2-7.5.583V21"/></svg>
-                                </div>
-
-                                <!-- Dynamic Photo GPS Pin (Ditempatkan oleh JavaScript) -->
-                                <div id="radarPhotoPin" class="hidden absolute w-5 h-5 rounded-full bg-emerald-600 border-2 border-white shadow-md flex items-center justify-center z-20 transition-all duration-500" style="top: 25%; left: 65%;">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
-                                </div>
                             </div>
                         </div>
 
                         <!-- Bottom Tag Bar -->
-                        <div class="flex items-center justify-between z-10 text-[10px]">
-                            <span class="px-2 py-0.5 rounded-full font-bold bg-[#14171F] text-white flex items-center gap-1" id="radarStatusText">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <div class="flex items-center justify-between gap-2 z-10 text-[10px] pointer-events-none">
+                            <span class="px-2.5 py-1 rounded-full font-bold bg-[#14171F]/90 text-white flex items-center gap-1.5 shadow-xs truncate" id="radarStatusText">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
                                 Geofence 250m Siap Divalidasi
                             </span>
-                            <span class="px-2 py-0.5 rounded-md font-mono font-bold bg-white/90 text-slate-700" id="radarDistanceLabel">
+                            <span class="px-2 py-1 rounded-md font-mono font-bold bg-white/95 text-slate-800 shadow-xs shrink-0" id="radarDistanceLabel">
                                 Deviasi: -
                             </span>
                         </div>
@@ -668,7 +689,9 @@
     <script>
         // State Wizard
         let currentStep = 1;
-        let selectedFiles = []; // Array of { file: File, previewUrl: string, exif: object|null, distance: number|null, status: string }
+        let selectedFiles = []; // Array of { id, file, name, sizeFormatted, previewUrl, hasGps, gpsLat, gpsLng, distance, isVerifiedLocation, statusLabel }
+        let activeFocusedPhotoId = null;
+        let isSubmitting = false;
 
         // Koordinat Master Sekolah saat ini (default: opsi pertama)
         let currentMasterCoords = {
@@ -676,10 +699,78 @@
             lng: 109.3218
         };
 
-        // Inisialisasi koordinat dari sekolah yang terpilih
+        // Inisialisasi koordinat & proteksi anti double-submit saat DOM siap
         document.addEventListener('DOMContentLoaded', function() {
             updateMasterCoordsFromSelect();
+            setupAntiDoubleSubmit();
         });
+
+        window.addEventListener('pageshow', function(event) {
+            if (event.persisted) {
+                resetSubmitButtonState();
+            }
+        });
+
+        function setupAntiDoubleSubmit() {
+            const form = document.getElementById('damageReportForm');
+            if (!form) return;
+
+            form.addEventListener('submit', function(e) {
+                if (isSubmitting) {
+                    e.preventDefault();
+                    return false;
+                }
+
+                if (hasOutOfRadiusPhotos()) {
+                    e.preventDefault();
+                    goToStep(2);
+                    alert('Tiket tidak dapat diterbitkan karena ada foto dengan koordinat GPS melebihi batas radius 250 meter.');
+                    return false;
+                }
+
+                isSubmitting = true;
+
+                const submitBtn = document.getElementById('finalSubmitBtn');
+                const backBtn = document.getElementById('step3BackBtn');
+
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.classList.add('opacity-75', 'cursor-not-allowed', 'pointer-events-none');
+                    submitBtn.innerHTML = `
+                        <svg class="w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        <span>Sedang Menerbitkan Tiket...</span>
+                    `;
+                }
+
+                if (backBtn) {
+                    backBtn.disabled = true;
+                    backBtn.classList.add('opacity-50', 'pointer-events-none');
+                }
+            });
+        }
+
+        function resetSubmitButtonState() {
+            isSubmitting = false;
+            const submitBtn = document.getElementById('finalSubmitBtn');
+            const backBtn = document.getElementById('step3BackBtn');
+
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove('opacity-75', 'cursor-not-allowed', 'pointer-events-none');
+                submitBtn.innerHTML = `
+                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5"/></svg>
+                    <span>Terbitkan Tiket Laporan Kerusakan</span>
+                `;
+            }
+
+            if (backBtn) {
+                backBtn.disabled = false;
+                backBtn.classList.remove('opacity-50', 'pointer-events-none');
+            }
+        }
 
         // Update koordinat ketika sekolah diubah
         const schoolSelect = document.getElementById('school_id');
@@ -718,15 +809,19 @@
                     currentMasterCoords.lat = lat;
                     currentMasterCoords.lng = lng;
 
-                    document.getElementById('masterLatDisplay').textContent = `${lat.toFixed(4)}°`;
-                    document.getElementById('masterLngDisplay').textContent = `${lng.toFixed(4)}°`;
+                    document.getElementById('masterLatDisplay').textContent = `${lat.toFixed(6)}`;
+                    document.getElementById('masterLngDisplay').textContent = `${lng.toFixed(6)}`;
+
+                    if (window.ReportGeofenceMap) {
+                        window.ReportGeofenceMap.setSchoolLocation(lat, lng);
+                    }
                 }
             }
         }
 
         // Navigasi Antar Langkah Wizard (Step 1, Step 2, Step 3)
         function goToStep(step) {
-            if (step < 1 || step > 3) return;
+            if (isSubmitting || step < 1 || step > 3) return;
 
             // Validasi Step 1 jika ingin ke Step 2 atau 3
             if (step > 1) {
@@ -736,6 +831,17 @@
                     alert('Harap lengkapi Judul dan Deskripsi kerusakan pada Langkah 1 terlebih dahulu.');
                     return;
                 }
+            }
+
+            // Blokir lanjut ke Step 3 jika ada foto ber-GPS di luar radius 250m
+            if (step === 3 && hasOutOfRadiusPhotos()) {
+                step = 2;
+                const alertEl = document.getElementById('geofenceBlockAlert');
+                if (alertEl) {
+                    alertEl.classList.remove('hidden');
+                    alertEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                return;
             }
 
             // Sembunyikan semua panel
@@ -749,6 +855,13 @@
 
             // Update Tampilan Stepper Header
             updateStepperUI(step);
+
+            if (step === 2 && window.ReportGeofenceMap) {
+                setTimeout(() => {
+                    window.ReportGeofenceMap.resize();
+                    window.ReportGeofenceMap.recenter();
+                }, 80);
+            }
 
             // Jika masuk ke Step 3, sinkronkan data ringkasan
             if (step === 3) {
@@ -894,6 +1007,8 @@
                     sizeFormatted: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
                     previewUrl: previewUrl,
                     hasGps: false,
+                    gpsLat: null,
+                    gpsLng: null,
                     distance: null,
                     isVerifiedLocation: false,
                     statusLabel: 'Mengekstrak EXIF...'
@@ -919,9 +1034,65 @@
             }
         }
 
+        function hasOutOfRadiusPhotos() {
+            return selectedFiles.some(item => item.hasGps && item.distance !== null && !item.isVerifiedLocation);
+        }
+
+        function hasNoGpsPhotos() {
+            return selectedFiles.some(item => !item.hasGps);
+        }
+
+        function syncGeofenceBlockingState() {
+            const blocked = hasOutOfRadiusPhotos();
+            const hasNoGps = hasNoGpsPhotos();
+            const blockAlert = document.getElementById('geofenceBlockAlert');
+            const noGpsAlert = document.getElementById('noGpsWarningAlert');
+            const step2NextBtn = document.getElementById('step2NextBtn');
+            const stepTab3 = document.getElementById('stepTab3');
+            const finalSubmitBtn = document.getElementById('finalSubmitBtn');
+
+            if (blockAlert) {
+                blockAlert.classList.toggle('hidden', !blocked);
+            }
+            if (noGpsAlert) {
+                noGpsAlert.classList.toggle('hidden', !(!blocked && hasNoGps));
+            }
+
+            if (step2NextBtn) {
+                step2NextBtn.disabled = blocked;
+                step2NextBtn.classList.toggle('opacity-50', blocked);
+                step2NextBtn.classList.toggle('cursor-not-allowed', blocked);
+            }
+            if (stepTab3) {
+                stepTab3.disabled = blocked;
+                stepTab3.classList.toggle('opacity-50', blocked);
+                stepTab3.classList.toggle('cursor-not-allowed', blocked);
+            }
+            if (finalSubmitBtn && !isSubmitting) {
+                finalSubmitBtn.disabled = blocked;
+                finalSubmitBtn.classList.toggle('opacity-50', blocked);
+                finalSubmitBtn.classList.toggle('cursor-not-allowed', blocked);
+            }
+        }
+
+        function focusPhotoOnMap(id) {
+            const target = selectedFiles.find(item => item.id === id);
+            if (!target) return;
+            activeFocusedPhotoId = id;
+            renderPhotoGallery();
+            updateRadarWithPhoto(target);
+        }
+
         // Hapus foto dari antrean
         function removePhoto(id) {
+            const removedItem = selectedFiles.find(item => item.id === id);
+            if (removedItem && removedItem.previewUrl) {
+                URL.revokeObjectURL(removedItem.previewUrl);
+            }
             selectedFiles = selectedFiles.filter(item => item.id !== id);
+            if (activeFocusedPhotoId === id) {
+                activeFocusedPhotoId = selectedFiles.length > 0 ? selectedFiles[selectedFiles.length - 1].id : null;
+            }
             renderPhotoGallery();
             syncFilesToFormInput();
             recalculateAllPhotosDistance();
@@ -940,6 +1111,7 @@
                 grid.innerHTML = '';
                 emptyBox.classList.remove('hidden');
                 statusSummary.textContent = 'Belum ada foto yang dipilih';
+                syncGeofenceBlockingState();
                 resetRadarIndicator();
                 return;
             }
@@ -948,27 +1120,38 @@
             grid.innerHTML = '';
 
             let verifiedCount = 0;
+            let blockedCount = 0;
 
             selectedFiles.forEach(item => {
+                const isBlocked = item.hasGps && item.distance !== null && !item.isVerifiedLocation;
                 if (item.isVerifiedLocation) verifiedCount++;
+                if (isBlocked) blockedCount++;
 
                 let badgeHtml = '';
                 if (!item.hasGps) {
                     badgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200">
-                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Tanpa Metadata GPS
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Tanpa Metadata GPS (Flagged)
                     </span>`;
                 } else if (item.isVerifiedLocation) {
                     badgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Valid Geofence (${item.distance}m)
                     </span>`;
                 } else {
-                    badgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200">
-                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Flagged: Deviasi ${item.distance}m (>250m)
+                    badgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-rose-700 bg-rose-100 border border-rose-300">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span> Ditolak (>250m) · ${item.distance}m
                     </span>`;
                 }
 
+                const isActive = activeFocusedPhotoId === item.id;
+                const cardStateClasses = isBlocked
+                    ? 'bg-rose-50/50 border-rose-300 hover:border-rose-400'
+                    : (isActive
+                        ? 'bg-amber-50/40 border-[#f48224] ring-1 ring-[#f48224]/30'
+                        : 'bg-[#F8FAFC] border-slate-200/80 hover:border-slate-300');
+
                 const card = document.createElement('div');
-                card.className = "p-3 bg-[#F8FAFC] border border-slate-200/80 rounded-2xl flex items-center justify-between gap-3 shadow-xs hover:border-slate-300 transition-all";
+                card.className = `p-3 border rounded-2xl flex items-center justify-between gap-3 shadow-xs transition-all cursor-pointer ${cardStateClasses}`;
+                card.setAttribute('onclick', `focusPhotoOnMap('${item.id}')`);
                 card.innerHTML = `
                     <div class="flex items-center gap-3 truncate">
                         <div class="w-12 h-12 rounded-xl bg-slate-200 overflow-hidden shrink-0 border border-slate-200">
@@ -980,14 +1163,20 @@
                             <div class="mt-1">${badgeHtml}</div>
                         </div>
                     </div>
-                    <button type="button" onclick="removePhoto('${item.id}')" class="w-8 h-8 rounded-lg bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 hover:border-rose-200 flex items-center justify-center shrink-0 transition-colors shadow-xs" title="Hapus Foto">
+                    <button type="button" onclick="event.stopPropagation(); removePhoto('${item.id}')" class="w-8 h-8 rounded-lg bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 hover:border-rose-200 flex items-center justify-center shrink-0 transition-colors shadow-xs" title="Hapus Foto">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
                     </button>
                 `;
                 grid.appendChild(card);
             });
 
-            statusSummary.textContent = `${selectedFiles.length} foto dipilih (${verifiedCount} terverifikasi geofence)`;
+            if (blockedCount > 0) {
+                statusSummary.textContent = `${selectedFiles.length} foto dipilih (${blockedCount} di luar radius >250m — hapus untuk melanjutkan)`;
+            } else {
+                statusSummary.textContent = `${selectedFiles.length} foto dipilih (${verifiedCount} terverifikasi geofence)`;
+            }
+
+            syncGeofenceBlockingState();
         }
 
         // =========================================================
@@ -1006,9 +1195,14 @@
                     calculateItemDistance(item);
                 } else {
                     item.hasGps = false;
+                    item.gpsLat = null;
+                    item.gpsLng = null;
+                    item.distance = null;
+                    item.isVerifiedLocation = false;
                     item.statusLabel = 'Tanpa Metadata GPS';
                 }
 
+                activeFocusedPhotoId = item.id;
                 renderPhotoGallery();
                 updateRadarWithPhoto(item);
             };
@@ -1020,7 +1214,7 @@
             const dist = calculateHaversineMeters(item.gpsLat, item.gpsLng, currentMasterCoords.lat, currentMasterCoords.lng);
             item.distance = dist;
             item.isVerifiedLocation = (dist <= 250);
-            item.statusLabel = item.isVerifiedLocation ? `Valid Geofence (${dist}m)` : `Flagged: Deviasi ${dist}m (>250m)`;
+            item.statusLabel = item.isVerifiedLocation ? `Valid Geofence (${dist}m)` : `Ditolak: Deviasi ${dist}m (>250m)`;
         }
 
         function recalculateAllPhotosDistance() {
@@ -1031,7 +1225,12 @@
             });
             renderPhotoGallery();
             if (selectedFiles.length > 0) {
-                updateRadarWithPhoto(selectedFiles[selectedFiles.length - 1]);
+                const focused = selectedFiles.find(item => item.id === activeFocusedPhotoId)
+                    || selectedFiles.find(item => item.hasGps && !item.isVerifiedLocation)
+                    || selectedFiles[selectedFiles.length - 1];
+                updateRadarWithPhoto(focused);
+            } else {
+                resetRadarIndicator();
             }
         }
 
@@ -1140,55 +1339,81 @@
         }
 
         // =========================================================
-        // VISUALIZER RADAR SPASIAL SYNC
+        // REAL MAPTILER GEOFENCE COMPARISON SYNC
         // =========================================================
         function updateRadarWithPhoto(item) {
-            const pin = document.getElementById('radarPhotoPin');
+            const photoLatEl = document.getElementById('photoLatDisplay');
+            const photoLngEl = document.getElementById('photoLngDisplay');
+            const photoDotEl = document.getElementById('photoCoordsDot');
             const statusText = document.getElementById('radarStatusText');
             const distanceLabel = document.getElementById('radarDistanceLabel');
 
-            if (!item || !item.hasGps || item.distance === null) {
-                resetRadarIndicator();
+            if (!item || !item.hasGps || item.gpsLat === null || item.gpsLng === null || item.distance === null) {
+                if (photoLatEl) photoLatEl.textContent = item && !item.hasGps ? 'Tanpa GPS' : '-';
+                if (photoLngEl) photoLngEl.textContent = item && !item.hasGps ? 'Tanpa GPS' : '-';
+                if (photoDotEl) photoDotEl.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+
+                if (window.ReportGeofenceMap) {
+                    window.ReportGeofenceMap.clearPhotoComparison();
+                }
+
+                if (statusText) {
+                    statusText.innerHTML = item && !item.hasGps
+                        ? `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Foto Tanpa EXIF GPS (Flagged)`
+                        : `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Geofence 250m Siap Divalidasi`;
+                }
+                if (distanceLabel) {
+                    distanceLabel.textContent = item && !item.hasGps ? 'Deviasi: N/A' : 'Deviasi: -';
+                    distanceLabel.className = item && !item.hasGps
+                        ? 'px-2 py-0.5 rounded-md font-mono font-bold bg-amber-100 text-amber-800 shrink-0'
+                        : 'px-2 py-0.5 rounded-md font-mono font-bold bg-white/90 text-slate-700 shrink-0';
+                }
                 return;
             }
 
-            pin.classList.remove('hidden');
+            if (photoLatEl) photoLatEl.textContent = Number(item.gpsLat).toFixed(6);
+            if (photoLngEl) photoLngEl.textContent = Number(item.gpsLng).toFixed(6);
 
-            // Kalkulasi posisi proporsional relatif terhadap radius 250m
-            // 250m = 50% radius lingkaran radar
-            const scale = Math.min(item.distance / 250, 1.25);
-            const angle = Math.random() * Math.PI * 2; // Representasi radial
-            const rPx = scale * 48; // px offset dari pusat
-
-            const topPercent = 50 - (Math.cos(angle) * rPx / 72 * 50);
-            const leftPercent = 50 + (Math.sin(angle) * rPx / 72 * 50);
-
-            pin.style.top = `${Math.max(10, Math.min(90, topPercent))}%`;
-            pin.style.left = `${Math.max(10, Math.min(90, leftPercent))}%`;
+            if (window.ReportGeofenceMap) {
+                window.ReportGeofenceMap.setPhotoComparison(item.gpsLat, item.gpsLng, item.isVerifiedLocation, item.distance);
+            }
 
             if (item.isVerifiedLocation) {
-                pin.className = "absolute w-5 h-5 rounded-full bg-emerald-600 border-2 border-white shadow-md flex items-center justify-center z-20 transition-all duration-500 animate-bounce";
-                statusText.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Foto Valid Geofence (< 250m)`;
-                distanceLabel.textContent = `Deviasi: ${item.distance}m`;
-                distanceLabel.className = "px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-100 text-emerald-800";
+                if (photoDotEl) photoDotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+                if (statusText) statusText.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Foto Valid Geofence (<= 250m)`;
+                if (distanceLabel) {
+                    distanceLabel.textContent = `Deviasi: ${item.distance}m`;
+                    distanceLabel.className = 'px-2 py-0.5 rounded-md font-mono font-bold bg-emerald-100 text-emerald-800 shrink-0';
+                }
             } else {
-                pin.className = "absolute w-5 h-5 rounded-full bg-rose-600 border-2 border-white shadow-md flex items-center justify-center z-20 transition-all duration-500 animate-pulse";
-                statusText.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Deviasi Melebihi Batas (>250m)`;
-                distanceLabel.textContent = `Deviasi: ${item.distance}m`;
-                distanceLabel.className = "px-2 py-0.5 rounded-md font-mono font-bold bg-rose-100 text-rose-800";
+                if (photoDotEl) photoDotEl.className = 'w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse';
+                if (statusText) statusText.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Ditolak: Melebihi Batas (>250m)`;
+                if (distanceLabel) {
+                    distanceLabel.textContent = `Deviasi: ${item.distance}m`;
+                    distanceLabel.className = 'px-2 py-0.5 rounded-md font-mono font-bold bg-rose-100 text-rose-800 shrink-0';
+                }
             }
         }
 
         function resetRadarIndicator() {
-            const pin = document.getElementById('radarPhotoPin');
+            const photoLatEl = document.getElementById('photoLatDisplay');
+            const photoLngEl = document.getElementById('photoLngDisplay');
+            const photoDotEl = document.getElementById('photoCoordsDot');
             const statusText = document.getElementById('radarStatusText');
             const distanceLabel = document.getElementById('radarDistanceLabel');
 
-            if (pin) pin.classList.add('hidden');
+            if (photoLatEl) photoLatEl.textContent = '-';
+            if (photoLngEl) photoLngEl.textContent = '-';
+            if (photoDotEl) photoDotEl.className = 'w-1.5 h-1.5 rounded-full bg-slate-300';
+
+            if (window.ReportGeofenceMap) {
+                window.ReportGeofenceMap.clearPhotoComparison();
+            }
+
             if (statusText) statusText.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Geofence 250m Siap Divalidasi`;
             if (distanceLabel) {
                 distanceLabel.textContent = 'Deviasi: -';
-                distanceLabel.className = 'px-2 py-0.5 rounded-md font-mono font-bold bg-white/90 text-slate-700';
+                distanceLabel.className = 'px-2 py-0.5 rounded-md font-mono font-bold bg-white/90 text-slate-700 shrink-0';
             }
         }
 

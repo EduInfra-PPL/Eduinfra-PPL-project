@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -48,5 +50,24 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'two_factor_confirmed_at' => 'datetime',
             /* @end-chisel-2fa */
         ];
+    }
+
+    /**
+     * Log verifikasi/inspeksi lapangan yang dicatat oleh pengguna sebagai auditor (Domain 2: PBI-06).
+     */
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class, 'auditor_id');
+    }
+
+    /**
+     * Cek apakah pengguna terverifikasi memiliki hak Auditor/Relawan atau Admin Dinas (PBI-06).
+     */
+    public function canPerformFieldAudit(): bool
+    {
+        return ($this->is_verified ?? true) && in_array($this->role_enum, [
+            UserRole::AuditorRelawan->value,
+            UserRole::AdminDinas->value,
+        ], true);
     }
 }

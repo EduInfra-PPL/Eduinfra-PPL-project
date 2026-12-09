@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRole;
 use App\Models\DamageReport;
 use App\Models\FacilityCategory;
 use App\Models\ReportMedia;
 use App\Models\School;
+use App\Models\User;
 use App\Services\Media\ExifExtractionService;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -15,6 +18,14 @@ use Tests\TestCase;
 
 class ReportMediaTest extends TestCase
 {
+    use DatabaseTransactions;
+
+    private function createAuthenticatedUser(?string $role = null): User
+    {
+        return User::factory()->create([
+            'role_enum' => $role ?? UserRole::PelaporGuru->value,
+        ]);
+    }
     /**
      * Memastikan tabel report_media memiliki seluruh kolom yang disyaratkan PBI-05.
      */
@@ -112,11 +123,13 @@ class ReportMediaTest extends TestCase
     {
         $school = School::active()->first();
         $category = FacilityCategory::where('is_enabled', true)->first();
+        $user = $this->createAuthenticatedUser();
 
         $report = DamageReport::create([
             'ticket_num' => 'RPT-TEST-VAL-01',
             'school_id' => $school->id,
             'category_id' => $category->id,
+            'reporter_id' => $user->id,
             'title' => 'Pengujian Validasi Media',
             'description' => 'Deskripsi pengujian validasi upload media.',
             'severity_level' => 3,
@@ -124,13 +137,13 @@ class ReportMediaTest extends TestCase
         ]);
 
         // 1. Tanpa berkas (File required)
-        $responseEmpty = $this->postJson(route('reports.media.store', $report), []);
+        $responseEmpty = $this->actingAs($user)->postJson(route('reports.media.store', $report), []);
         $responseEmpty->assertStatus(422);
         $responseEmpty->assertJsonValidationErrors(['file']);
 
         // 2. Berkas bukan gambar (misal file text/pdf)
         $invalidFile = UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf');
-        $responseInvalid = $this->postJson(route('reports.media.store', $report), ['file' => $invalidFile]);
+        $responseInvalid = $this->actingAs($user)->postJson(route('reports.media.store', $report), ['file' => $invalidFile]);
         $responseInvalid->assertStatus(422);
         $responseInvalid->assertJsonValidationErrors(['file']);
 
@@ -147,11 +160,13 @@ class ReportMediaTest extends TestCase
 
         $school = School::active()->first();
         $category = FacilityCategory::where('is_enabled', true)->first();
+        $user = $this->createAuthenticatedUser();
 
         $report = DamageReport::create([
             'ticket_num' => 'RPT-TEST-NOGPS-01',
             'school_id' => $school->id,
             'category_id' => $category->id,
+            'reporter_id' => $user->id,
             'title' => 'Pengujian Upload Tanpa GPS',
             'description' => 'Deskripsi pengujian upload foto tanpa tag EXIF GPS.',
             'severity_level' => 4,
@@ -160,7 +175,7 @@ class ReportMediaTest extends TestCase
 
         $file = UploadedFile::fake()->image('bukti_kerusakan.jpg', 640, 480);
 
-        $response = $this->postJson(route('reports.media.store', $report), ['file' => $file]);
+        $response = $this->actingAs($user)->postJson(route('reports.media.store', $report), ['file' => $file]);
 
         $response->assertStatus(201);
         $response->assertJson([
@@ -199,11 +214,13 @@ class ReportMediaTest extends TestCase
         $category = FacilityCategory::where('is_enabled', true)->first();
         $coords = $school->getCoordinatesLatLng();
         $this->assertNotNull($coords, 'School coordinates must not be null');
+        $user = $this->createAuthenticatedUser();
 
         $report = DamageReport::create([
             'ticket_num' => 'RPT-TEST-GEOFENCE-OK',
             'school_id' => $school->id,
             'category_id' => $category->id,
+            'reporter_id' => $user->id,
             'title' => 'Pengujian Upload Dalam Radius 250m',
             'description' => 'Deskripsi pengujian foto valid radius geofence.',
             'severity_level' => 5,
@@ -223,7 +240,7 @@ class ReportMediaTest extends TestCase
 
         $file = UploadedFile::fake()->image('foto_valid_geofence.jpg', 800, 600);
 
-        $response = $this->postJson(route('reports.media.store', $report), ['file' => $file]);
+        $response = $this->actingAs($user)->postJson(route('reports.media.store', $report), ['file' => $file]);
 
         $response->assertStatus(201);
         $response->assertJson([
@@ -258,11 +275,13 @@ class ReportMediaTest extends TestCase
         $category = FacilityCategory::where('is_enabled', true)->first();
         $coords = $school->getCoordinatesLatLng();
         $this->assertNotNull($coords);
+        $user = $this->createAuthenticatedUser();
 
         $report = DamageReport::create([
             'ticket_num' => 'RPT-TEST-GEOFENCE-FLAG',
             'school_id' => $school->id,
             'category_id' => $category->id,
+            'reporter_id' => $user->id,
             'title' => 'Pengujian Upload Di Luar Radius 250m',
             'description' => 'Deskripsi pengujian foto deviasi geofence.',
             'severity_level' => 4,
@@ -282,7 +301,7 @@ class ReportMediaTest extends TestCase
 
         $file = UploadedFile::fake()->image('foto_flagged.jpg', 800, 600);
 
-        $response = $this->postJson(route('reports.media.store', $report), ['file' => $file]);
+        $response = $this->actingAs($user)->postJson(route('reports.media.store', $report), ['file' => $file]);
 
         $response->assertStatus(201);
         $response->assertJson([
@@ -315,11 +334,13 @@ class ReportMediaTest extends TestCase
 
         $school = School::active()->first();
         $category = FacilityCategory::where('is_enabled', true)->first();
+        $user = $this->createAuthenticatedUser();
 
         $report = DamageReport::create([
             'ticket_num' => 'RPT-TEST-DEL-01',
             'school_id' => $school->id,
             'category_id' => $category->id,
+            'reporter_id' => $user->id,
             'title' => 'Pengujian Hapus Media',
             'description' => 'Deskripsi pengujian hapus media.',
             'severity_level' => 2,
@@ -341,8 +362,8 @@ class ReportMediaTest extends TestCase
         Storage::disk('public')->assertExists($mediaPath);
         $this->assertDatabaseHas('report_media', ['id' => $media->id]);
 
-        // Eksekusi DELETE via Controller
-        $response = $this->deleteJson(route('reports.media.destroy', $media));
+        // Eksekusi DELETE via Controller oleh pelapor asli
+        $response = $this->actingAs($user)->deleteJson(route('reports.media.destroy', $media));
 
         $response->assertStatus(200);
         $response->assertJson(['success' => true]);
@@ -364,11 +385,13 @@ class ReportMediaTest extends TestCase
 
         $school = School::active()->first();
         $category = FacilityCategory::where('is_enabled', true)->first();
+        $user = $this->createAuthenticatedUser();
 
         $report = DamageReport::create([
             'ticket_num' => 'RPT-TEST-REDIRECT-01',
             'school_id' => $school->id,
             'category_id' => $category->id,
+            'reporter_id' => $user->id,
             'title' => 'Pengujian Form Redirect Media',
             'description' => 'Deskripsi pengujian standard redirect.',
             'severity_level' => 2,
@@ -377,7 +400,8 @@ class ReportMediaTest extends TestCase
 
         $file = UploadedFile::fake()->image('bukti_biasa.jpg', 400, 300);
 
-        $response = $this->from(route('reports.create'))
+        $response = $this->actingAs($user)
+            ->from(route('reports.create'))
             ->post(route('reports.media.store', $report), ['file' => $file]);
 
         $response->assertRedirect(route('reports.create'));
@@ -385,5 +409,71 @@ class ReportMediaTest extends TestCase
 
         // Cleanup
         $report->delete();
+    }
+
+    /**
+     * Uji proteksi otorisasi RBAC/kepemilikan serta penguncian status renovasi pada endpoint media.
+     */
+    public function test_media_endpoints_enforce_rbac_and_locked_report_status(): void
+    {
+        Storage::fake('public');
+
+        $school = School::active()->first();
+        $category = FacilityCategory::where('is_enabled', true)->first();
+        $reporter = $this->createAuthenticatedUser(UserRole::PelaporGuru->value);
+        $otherUser = $this->createAuthenticatedUser(UserRole::MitraCsr->value);
+        $auditor = $this->createAuthenticatedUser(UserRole::AuditorRelawan->value);
+
+        $report = DamageReport::create([
+            'ticket_num' => 'RPT-TEST-RBAC-MEDIA',
+            'school_id' => $school->id,
+            'category_id' => $category->id,
+            'reporter_id' => $reporter->id,
+            'title' => 'Pengujian RBAC Media',
+            'description' => 'Pengujian proteksi upload dan hapus media bukti laporan.',
+            'severity_level' => 3,
+            'status' => 'pending',
+        ]);
+
+        $mediaPath = 'reports/media/rbac_sample.jpg';
+        Storage::disk('public')->put($mediaPath, 'dummy image');
+        $media = ReportMedia::create([
+            'report_id' => $report->id,
+            'media_path' => $mediaPath,
+            'file_name' => 'rbac_sample.jpg',
+            'file_size' => 512,
+            'mime_type' => 'image/jpeg',
+            'is_verified_location' => false,
+        ]);
+
+        $file = UploadedFile::fake()->image('unauthorized.jpg', 400, 300);
+
+        // 1. Pengguna lain / Mitra CSR ditolak 403 saat upload maupun delete
+        $this->actingAs($otherUser)
+            ->postJson(route('reports.media.store', $report), ['file' => $file])
+            ->assertForbidden();
+        $this->actingAs($otherUser)
+            ->deleteJson(route('reports.media.destroy', $media))
+            ->assertForbidden();
+
+        // 2. Pelapor asli tidak boleh ubah media setelah laporan verified
+        $report->update(['status' => 'verified']);
+        $this->actingAs($reporter)
+            ->postJson(route('reports.media.store', $report), ['file' => $file])
+            ->assertForbidden();
+        $this->actingAs($reporter)
+            ->deleteJson(route('reports.media.destroy', $media))
+            ->assertForbidden();
+
+        // 3. Laporan in_repair ditolak 422 bahkan oleh Auditor
+        $report->update(['status' => 'in_repair']);
+        $this->actingAs($auditor)
+            ->postJson(route('reports.media.store', $report), ['file' => $file])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
+        $this->actingAs($auditor)
+            ->deleteJson(route('reports.media.destroy', $media))
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['status']);
     }
 }
