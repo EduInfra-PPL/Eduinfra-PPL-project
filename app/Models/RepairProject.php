@@ -397,7 +397,7 @@ class RepairProject extends Model
             return $activeWithProof->proof_media_url;
         }
 
-        return 'https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=600&q=80';
+        return asset('images/school-placeholder.svg');
     }
 
     public function getBadgePhoto1Attribute(): string
@@ -587,7 +587,7 @@ class RepairProject extends Model
                 'label' => $ticketLabel,
                 'geo' => 'NPSN: ' . $this->npsn . ' • ' . ($this->school?->region?->name ?? 'Lokasi Sekolah'),
                 'note' => $this->damageReport?->description ?: ('Kondisi awal ' . strtolower($this->category_label) . ' sebelum intervensi renovasi.'),
-                'url' => 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=600&q=80',
+                'url' => asset('images/school-placeholder.svg'),
             ],
             'during' => [
                 'label' => $duringLabel,
