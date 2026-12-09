@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\RegistrationApprovalController;
 use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\Auth\UserDirectoryController;
 use App\Http\Controllers\DamageReportController;
+use App\Http\Controllers\Fraud\DisputeTicketController;
 use App\Http\Controllers\Renovasi\RenovasiController;
 use App\Http\Controllers\ReportMediaController;
 use App\Http\Middleware\EnsureAdminDinas;
@@ -156,4 +157,24 @@ Route::middleware(['auth', EnsureAdminDinas::class])
         Route::get('/export-audit-log', [UserDirectoryController::class, 'exportAuditLog'])->name('export');
         Route::patch('/{user}/role', [UserDirectoryController::class, 'updateRole'])->name('update-role');
         Route::post('/custom-roles', [UserDirectoryController::class, 'storeCustomRole'])->name('custom-roles.store');
+        Route::post('/session-policy', [UserDirectoryController::class, 'updateSessionPolicy'])->name('session-policy');
+    });
+
+// Domain 5: Investigasi Dugaan Fraud & Tiket Pengaduan (PBI-15)
+Route::middleware('auth')
+    ->prefix('fraud')
+    ->name('fraud.')
+    ->group(function () {
+        // Pelaporan dugaan fraud (C: terbuka bagi seluruh pengguna terverifikasi)
+        Route::get('/create', [DisputeTicketController::class, 'create'])->name('create');
+        Route::post('/', [DisputeTicketController::class, 'store'])->name('store');
+
+        // Konsol investigasi, tindak lanjut & penutupan tiket (R/U/D: Auditor/Relawan & Admin Dinas)
+        Route::middleware(EnsureAuditorOrAdmin::class)->group(function () {
+            Route::get('/', [DisputeTicketController::class, 'index'])->name('index');
+            Route::get('/{ticket}', [DisputeTicketController::class, 'show'])->whereNumber('ticket')->name('show');
+            Route::patch('/{ticket}', [DisputeTicketController::class, 'update'])->whereNumber('ticket')->name('update');
+            Route::post('/{ticket}/protocol', [DisputeTicketController::class, 'executeProtocol'])->whereNumber('ticket')->name('protocol');
+            Route::delete('/{ticket}', [DisputeTicketController::class, 'destroy'])->whereNumber('ticket')->name('destroy');
+        });
     });

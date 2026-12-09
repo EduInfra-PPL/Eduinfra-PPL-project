@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Actions\Auth\ListSessionActivitiesAction;
 use App\Actions\Auth\ListUsersAction;
+use App\Actions\Fraud\ListDisputeTicketsAction;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\CustomRole;
@@ -14,13 +16,17 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserDirectoryController extends Controller
 {
-    public function index(Request $request, ListUsersAction $list): View
-    {
+    public function index(
+        Request $request,
+        ListUsersAction $list,
+        ListDisputeTicketsAction $fraudList,
+        ListSessionActivitiesAction $sessionList
+    ): View {
         $status = in_array($request->query('status'), ['approved', 'pending', 'rejected'], true)
             ? $request->query('status')
             : 'all';
         $search = $request->query('q');
-        $tab = in_array($request->query('tab'), ['users', 'rbac'], true)
+        $tab = in_array($request->query('tab'), ['users', 'rbac', 'fraud', 'sessions'], true)
             ? $request->query('tab')
             : 'users';
 
@@ -40,7 +46,13 @@ class UserDirectoryController extends Controller
             }
         }
 
-        return view('admin.users.index', [
+        $fraudData = Schema::hasTable('dispute_tickets')
+            ? $fraudList->execute($request->only(['segment', 'risk', 'category', 'region', 'fraud_q']))
+            : [];
+
+        $sessionData = $sessionList->execute();
+
+        return view('admin.users.index', array_merge([
             'status' => $status,
             'search' => $search,
             'tab' => $tab,
@@ -48,7 +60,28 @@ class UserDirectoryController extends Controller
             'counts' => $list->counts(),
             'roles' => UserRole::cases(),
             'customRoles' => $customRoles,
+        ], $fraudData, $sessionData));
+    }
+
+    public function updateSessionPolicy(Request $request)
+    {
+        $validated = $request->validate([
+            'token_ttl_hours' => ['required', 'integer', 'min:1', 'max:24'],
+            'rate_limit_max' => ['required', 'integer', 'min:3', 'max:20'],
+            'require_2fa' => ['nullable', 'boolean'],
         ]);
+
+        session([
+            'session_policy' => [
+                'token_ttl_hours' => (int) $validated['token_ttl_hours'],
+                'rate_limit_max' => (int) $validated['rate_limit_max'],
+                'require_2fa' => (bool) ($validated['require_2fa'] ?? false),
+                'geo_anomaly_alert' => true,
+            ],
+        ]);
+
+        return redirect()->route('admin.users.index', ['tab' => 'sessions'])
+            ->with('status', 'Kebijakan keamanan sesi & batas token berhasil diperbarui.');
     }
 
     public function storeCustomRole(Request $request)
