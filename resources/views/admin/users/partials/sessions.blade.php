@@ -18,17 +18,17 @@
     ];
 @endphp
 
-<div x-data='{
-        logs: @json($sLogs),
-        activeCategory: "all",
-        searchQuery: "",
-        timeframe: "all",
+<div x-data="{
+        logs: {{ \Illuminate\Support\Js::from($sLogs) }},
+        activeCategory: 'all',
+        searchQuery: '',
+        timeframe: 'all',
         payloadModalOpen: false,
         selectedLog: null,
         policyModalOpen: false,
         get filteredLogs() {
             return this.logs.filter(item => {
-                const matchCat = this.activeCategory === "all" || item.category === this.activeCategory;
+                const matchCat = this.activeCategory === 'all' || item.category === this.activeCategory;
                 const q = this.searchQuery.trim().toLowerCase();
                 const matchSearch = !q ||
                     item.session_id.toLowerCase().includes(q) ||
@@ -43,7 +43,7 @@
             this.selectedLog = log;
             this.payloadModalOpen = true;
         }
-    }'
+    }"
      @open-session-policy.window="policyModalOpen = true"
      class="space-y-6">
 
