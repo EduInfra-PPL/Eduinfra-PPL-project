@@ -241,7 +241,7 @@ class VerifiedProjectLookupService
     protected static function resolveImageUrl(?string $rawMedia): string
     {
         if (empty($rawMedia)) {
-            return 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80';
+            return asset('images/school-placeholder.svg');
         }
 
         if (str_starts_with($rawMedia, 'http://') || str_starts_with($rawMedia, 'https://')) {
@@ -287,7 +287,7 @@ class VerifiedProjectLookupService
                 'badge_label' => 'Rusak Total',
                 'default_title' => 'Rekonstruksi 3 ruang kelas roboh akibat longsor dan penyediaan 1 unit PLTS komunal 3000 Wp.',
                 'description' => 'Rekonstruksi 3 ruang kelas roboh akibat longsor dan penyediaan 1 unit PLTS komunal 3000 Wp.',
-                'image_url' => 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80',
+                'image_url' => asset('images/school-placeholder.svg'),
             ],
             [
                 'id' => 2,
@@ -312,7 +312,7 @@ class VerifiedProjectLookupService
                 'badge_label' => 'Atap Bocor & Sanitasi Buruk',
                 'default_title' => 'Renovasi atap baja ringan, perbaikan plafon lapuk, dan instalasi tangki pemanen air hujan bersih.',
                 'description' => 'Renovasi atap baja ringan, perbaikan plafon lapuk, dan instalasi tangki pemanen air hujan bersih.',
-                'image_url' => 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
+                'image_url' => asset('images/school-placeholder.svg'),
             ],
             [
                 'id' => 3,
@@ -337,7 +337,7 @@ class VerifiedProjectLookupService
                 'badge_label' => 'Lab Vokasi & Internet',
                 'default_title' => 'Pengadaan ruang komputer digital, perangkat satelit Starlink, dan laboratorium sains dasar anak TKI.',
                 'description' => 'Pengadaan ruang komputer digital, perangkat satelit Starlink, dan laboratorium sains dasar anak TKI.',
-                'image_url' => 'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
+                'image_url' => asset('images/school-placeholder.svg'),
             ],
             [
                 'id' => 4,
@@ -362,7 +362,7 @@ class VerifiedProjectLookupService
                 'badge_label' => 'Atap Ambruk & Sanitasi',
                 'default_title' => 'Rekonstruksi 4 Ruang Kelas Roboh & Penyediaan Sarana Sanitasi Sehat Ramah Anak',
                 'description' => 'Rekonstruksi 4 ruang kelas atap ambruk serta pembangunan sarana sanitasi sehat ramah anak di pesisir perbatasan.',
-                'image_url' => 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80',
+                'image_url' => asset('images/school-placeholder.svg'),
             ],
             [
                 'id' => 5,
@@ -387,7 +387,7 @@ class VerifiedProjectLookupService
                 'badge_label' => 'Rusak Berat',
                 'default_title' => 'Rehabilitasi Total Struktur Dinding Kayu & Penguatan Pondasi 3 Ruang Belajar SDN 01 Nduga',
                 'description' => 'Rehabilitasi struktur dinding kayu lapuk dan penguatan pondasi anti-gempa untuk 3 ruang kelas aktif.',
-                'image_url' => 'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=800&q=80',
+                'image_url' => asset('images/school-placeholder.svg'),
             ],
             [
                 'id' => 6,
@@ -412,7 +412,7 @@ class VerifiedProjectLookupService
                 'badge_label' => 'Sanitasi & Air Bersih',
                 'default_title' => 'Pembangunan 2 Unit Bilik Toilet Terpisah & Pompa Filtrasi Air Bersih Sekolah',
                 'description' => 'Pembangunan 2 unit toilet siswa terpisah putra/putri dan instalasi filtrasi air bersih ramah sanitasi.',
-                'image_url' => 'https://images.unsplash.com/photo-1577896851231-70ef18881754?auto=format&fit=crop&w=800&q=80',
+                'image_url' => asset('images/school-placeholder.svg'),
             ],
         ]);
     }
