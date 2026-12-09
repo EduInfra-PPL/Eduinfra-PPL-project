@@ -87,4 +87,25 @@ class UserDirectoryTest extends TestCase
         $response->assertRedirect(route('admin.users.index', ['tab' => 'rbac']));
         $response->assertSessionHas('status');
     }
+
+    public function test_admin_can_view_sessions_tab_and_update_session_policy(): void
+    {
+        $admin = User::factory()->create(['role_enum' => 'admin_dinas', 'is_verified' => true]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.users.index', ['tab' => 'sessions']))
+            ->assertOk()
+            ->assertSee('Audit Trail')
+            ->assertSee('Log Audit Forensik');
+
+        $response = $this->actingAs($admin)
+            ->post(route('admin.users.session-policy'), [
+                'token_ttl_hours' => 6,
+                'rate_limit_max' => 4,
+                'require_2fa' => '1',
+            ]);
+
+        $response->assertRedirect(route('admin.users.index', ['tab' => 'sessions']));
+        $response->assertSessionHas('status');
+    }
 }

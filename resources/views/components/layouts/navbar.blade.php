@@ -178,6 +178,18 @@
                                 </a>
                             @endif
 
+                            @if (auth()->user()->canPerformFieldAudit())
+                                <a href="{{ route('fraud.index') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 font-semibold hover:bg-slate-50 transition-colors">
+                                    <x-ui.icon name="warning" class="w-4 h-4 text-[#FF5C2A]" />
+                                    Investigasi Dugaan Fraud
+                                </a>
+                            @endif
+
+                            <a href="{{ route('fraud.create') }}" class="flex items-center gap-2 px-3 py-2 rounded-xl text-slate-700 font-semibold hover:bg-slate-50 transition-colors">
+                                <x-ui.icon name="document" class="w-4 h-4 text-rose-500" />
+                                Laporkan Dugaan Fraud
+                            </a>
+
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
                                 <button type="submit" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-red-600 font-semibold hover:bg-red-50 transition-colors">

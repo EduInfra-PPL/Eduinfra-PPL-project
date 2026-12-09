@@ -302,6 +302,7 @@
 
                     <!-- Trigger Tambah Peran Khusus Baru (PBI-14) -->
                     <button type="button" 
+                            x-show="activeMainTab === 'users' || activeMainTab === 'rbac'"
                             @click="addRoleModalOpen = true"
                             class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#14171F] hover:bg-slate-800 text-white text-xs font-bold rounded-full shadow-xs transition-all">
                         <svg class="w-4 h-4 text-[#FF5C2A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -311,12 +312,36 @@
                     </button>
 
                     <a href="{{ route('register') }}"
+                       x-show="activeMainTab === 'users' || activeMainTab === 'rbac'"
                        class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FF5C2A] hover:bg-[#e04f22] text-white text-xs font-bold rounded-full shadow-sm hover:shadow-md transition-all">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.765z" />
                         </svg>
                         Registrasi Pengguna Baru
                     </a>
+
+                    <!-- CTA Buat Laporan Indikasi Fraud (PBI-15) -->
+                    <a href="{{ route('fraud.create') }}"
+                       x-show="activeMainTab === 'fraud'"
+                       x-cloak
+                       class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FF5C2A] hover:bg-[#e04f22] text-white text-xs font-bold rounded-full shadow-sm hover:shadow-md transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zM21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        Buat Laporan Indikasi Fraud
+                    </a>
+
+                    <!-- CTA Konfigurasi Kebijakan Sesi (Tab Sesi & Aktivitas) -->
+                    <button type="button"
+                            x-show="activeMainTab === 'sessions'"
+                            x-cloak
+                            @click="$dispatch('open-session-policy')"
+                            class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FF5C2A] hover:bg-[#e04f22] text-white text-xs font-bold rounded-full shadow-sm hover:shadow-md transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+                        </svg>
+                        Konfigurasi Kebijakan Sesi
+                    </button>
                 </div>
             </div>
         </div>
@@ -346,24 +371,30 @@
                 </span>
             </button>
 
-            <!-- Tab 3: Investigasi Dugaan Fraud (Dummy Tampilan) -->
+            <!-- Tab 3: Investigasi Dugaan Fraud (PBI-15) -->
             <button type="button" 
-                    class="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-full transition-all text-slate-600 hover:text-slate-800">
+                    @click="activeMainTab = 'fraud'"
+                    :class="activeMainTab === 'fraud' ? 'bg-[#14171F] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white'"
+                    class="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-full transition-all">
+                <span class="w-2 h-2 rounded-full" :class="activeMainTab === 'fraud' ? 'bg-[#FF5C2A]' : 'bg-transparent'"></span>
                 Investigasi Dugaan Fraud
                 <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-[#FF5C2A] text-white">
-                    4 Tiket
+                    {{ $fraudStats['active_count'] ?? 0 }} Tiket
                 </span>
             </button>
 
-            <!-- Tab 4: Sesi & Aktivitas (Dummy Tampilan) -->
-            <button type="button" 
-                    class="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-full transition-all text-slate-600 hover:text-slate-800">
+            <!-- Tab 4: Sesi & Aktivitas -->
+            <button type="button"
+                    @click="activeMainTab = 'sessions'; $nextTick(() => window.dispatchEvent(new CustomEvent('sessions-tab-activated')))"
+                    :class="activeMainTab === 'sessions' ? 'bg-[#14171F] text-white shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-white'"
+                    class="flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-full transition-all">
+                <span class="w-2 h-2 rounded-full" :class="activeMainTab === 'sessions' ? 'bg-[#FF5C2A]' : 'bg-transparent'"></span>
                 Sesi &amp; Aktivitas
             </button>
         </div>
 
         <!-- 4 TOP METRIC CARDS GRID -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div x-show="activeMainTab !== 'sessions'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
             <!-- Card 1: Total Terdaftar -->
             <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs flex items-start justify-between">
                 <div>
@@ -408,18 +439,24 @@
             </div>
 
             <!-- Card 3: Tiket Pengaduan & Fraud -->
-            <div class="bg-white rounded-2xl p-5 border border-slate-100 shadow-xs flex items-start justify-between">
+            <div @click="activeMainTab = 'fraud'"
+                 :class="activeMainTab === 'fraud' ? 'bg-gradient-to-br from-[#FF5C2A] to-[#EA4A18] text-white border-transparent' : 'bg-white border-slate-100'"
+                 class="rounded-2xl p-5 border shadow-xs flex items-start justify-between cursor-pointer transition-all">
                 <div>
-                    <p class="text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">Tiket Pengaduan &amp; Fraud</p>
-                    <div class="text-2xl font-black text-[#FF5C2A] mt-1">
-                        14 Kasus <span class="text-xs font-semibold text-[#FF5C2A]/70">Aktif</span>
+                    <p class="text-[10px] font-extrabold tracking-wider uppercase"
+                       :class="activeMainTab === 'fraud' ? 'text-orange-100' : 'text-slate-400'">Tiket Pengaduan &amp; Fraud</p>
+                    <div class="text-2xl font-black mt-1"
+                         :class="activeMainTab === 'fraud' ? 'text-white' : 'text-[#FF5C2A]'">
+                        {{ $fraudStats['active_count'] ?? 0 }} Kasus <span class="text-xs font-semibold" :class="activeMainTab === 'fraud' ? 'text-orange-100' : 'text-[#FF5C2A]/70'">Aktif</span>
                     </div>
-                    <div class="flex items-center gap-1.5 mt-2 text-[11px] font-bold text-[#FF5C2A]">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#FF5C2A]"></span>
-                        4 Prioritas Tinggi • Eskalasi Irjen
+                    <div class="flex items-center gap-1.5 mt-2 text-[11px] font-bold"
+                         :class="activeMainTab === 'fraud' ? 'text-orange-50' : 'text-[#FF5C2A]'">
+                        <span class="w-1.5 h-1.5 rounded-full" :class="activeMainTab === 'fraud' ? 'bg-white' : 'bg-[#FF5C2A]'"></span>
+                        {{ $fraudStats['kritis_count'] ?? 0 }} Prioritas Kritis • {{ $fraudStats['irjen_count'] ?? 0 }} Eskalasi Irjen
                     </div>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-[#FF5C2A]">
+                <div class="w-10 h-10 rounded-xl flex items-center justify-center"
+                     :class="activeMainTab === 'fraud' ? 'bg-white/15 text-white' : 'bg-orange-50 border border-orange-100 text-[#FF5C2A]'">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                     </svg>
@@ -951,6 +988,31 @@
                     Ekspor PDF Regulasi
                 </button>
             </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB CONTENT 3: INVESTIGASI DUGAAN FRAUD    -->
+        <!-- ========================================== -->
+        <div x-show="activeMainTab === 'fraud'" x-cloak>
+            @if (isset($tickets))
+                @include('fraud.partials.console', [
+                    'tickets' => $tickets,
+                    'fraudStats' => $fraudStats,
+                    'fraudRegions' => $fraudRegions,
+                    'investigators' => $investigators,
+                    'watchdogAlert' => $watchdogAlert,
+                    'fraudFilters' => $fraudFilters,
+                    'filterActionRoute' => route('admin.users.index'),
+                    'includeTabInput' => true,
+                ])
+            @endif
+        </div>
+
+        <!-- ========================================== -->
+        <!-- TAB CONTENT 4: SESI & AKTIVITAS            -->
+        <!-- ========================================== -->
+        <div x-show="activeMainTab === 'sessions'" x-cloak>
+            @include('admin.users.partials.sessions')
         </div>
 
         <!-- ======================================================== -->

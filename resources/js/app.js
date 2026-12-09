@@ -5,6 +5,7 @@ import { schoolForm } from './components/schoolForm';
 import { initIndonesiaMap } from './map';
 import { initReportGeofenceMap } from './components/reportGeofenceMap';
 import { initRegionBoundaryMap } from './components/regionBoundaryMap';
+import { initSessionSpatialMap } from './components/sessionSpatialMap';
 
 // Komponen Alpine didaftarkan sebelum Alpine.start() agar tersedia saat DOM diinisialisasi.
 Alpine.data('registrationForm', registrationForm);
@@ -18,6 +19,7 @@ function initAppMaps() {
     initIndonesiaMap();
     initReportGeofenceMap();
     initRegionBoundaryMap();
+    initSessionSpatialMap();
 }
 
 if (document.readyState === 'loading') {
