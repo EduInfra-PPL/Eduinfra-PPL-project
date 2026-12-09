@@ -114,7 +114,7 @@ class ListAidCampaignsAction
             'badge_label' => 'Bantuan Fisik',
             'is_heavy_damage' => false,
             'is_physical_aid' => true,
-            'image_url' => 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=800&q=80',
+            'image_url' => asset('images/school-placeholder.svg'),
         ];
     }
 }
