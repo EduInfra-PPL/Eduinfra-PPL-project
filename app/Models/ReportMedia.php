@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Model ReportMedia (Domain 2: PBI-05).
@@ -80,7 +79,11 @@ class ReportMedia extends Model
      */
     public function getUrlAttribute(): string
     {
-        return Storage::disk('public')->url($this->media_path);
+        if (str_starts_with($this->media_path, 'http://') || str_starts_with($this->media_path, 'https://')) {
+            return $this->media_path;
+        }
+
+        return '/storage/' . ltrim($this->media_path, '/');
     }
 
     /**

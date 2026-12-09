@@ -23,8 +23,10 @@ class StoreAuditLogRequest extends FormRequest
      */
     public function rules(): array
     {
+        $maxDate = now('Asia/Jakarta')->toDateString();
+
         return [
-            'inspection_date' => ['required', 'date', 'before_or_equal:today'],
+            'inspection_date' => ['required', 'date', "before_or_equal:{$maxDate}"],
             'physical_score' => ['required', 'numeric', 'min:0', 'max:5'],
             'audit_status' => ['required', 'string', Rule::in(AuditLog::STATUSES)],
             'notes' => ['required', 'string', 'min:10', 'max:1000'],

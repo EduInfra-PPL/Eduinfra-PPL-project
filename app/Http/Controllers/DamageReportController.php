@@ -116,6 +116,7 @@ class DamageReportController extends Controller
             'school.region',
             'category',
             'reporter',
+            'repairProject',
             'media' => fn ($q) => $q->latest('id'),
             'auditLogs' => fn ($q) => $q->with('auditor')->orderByDesc('inspection_date')->orderByDesc('id'),
         ]);

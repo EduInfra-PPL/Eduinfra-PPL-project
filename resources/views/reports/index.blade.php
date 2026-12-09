@@ -398,9 +398,10 @@
 
                             <!-- Aksi -->
                             <td class="py-4 px-3 sm:px-4 text-center whitespace-nowrap">
-                                <button type="button" class="whitespace-nowrap px-3.5 py-1.5 text-xs font-bold text-slate-800 hover:text-white bg-white hover:bg-[#14171F] border border-slate-300 rounded-full transition-colors shadow-xs">
+                                <a href="{{ route('reports.show', $report) }}"
+                                   class="inline-flex items-center justify-center whitespace-nowrap px-3.5 py-1.5 text-xs font-bold text-slate-800 hover:text-white bg-white hover:bg-[#14171F] border border-slate-300 rounded-full transition-colors shadow-xs">
                                     Detail Tiket
-                                </button>
+                                </a>
                             </td>
 
                         </tr>
