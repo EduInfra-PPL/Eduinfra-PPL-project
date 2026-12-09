@@ -308,7 +308,7 @@
                             <div class="flex items-center justify-between gap-3 p-3 bg-slate-50 border border-slate-200/70 rounded-xl">
                                 <div class="flex items-center gap-3 min-w-0">
                                     <img
-                                        src="https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=120&q=80"
+                                        src="{{ asset('images/school-placeholder.svg') }}"
                                         alt="Preview Sekolah"
                                         class="w-10 h-10 rounded-lg object-cover shrink-0"
                                     >

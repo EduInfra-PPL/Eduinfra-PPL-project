@@ -232,7 +232,15 @@
                             </div>
                             <button 
                                 type="button" 
-                                @click='openDonorDetail(@js(['name' => $donor['name'], 'sector' => $donor['sector'], 'tier' => $donor['tier'], 'allocation' => $donor['allocation_full'], 'schools' => $donor['schools'], 'pmk_status' => $donor['pmk_status']]))'
+                                data-donor="{{ json_encode([
+                                    'name' => $donor['name'],
+                                    'sector' => $donor['sector'],
+                                    'tier' => $donor['tier'],
+                                    'allocation' => $donor['allocation_full'],
+                                    'schools' => $donor['schools'],
+                                    'pmk_status' => $donor['pmk_status'],
+                                ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
+                                @click="openDonorDetail(JSON.parse($el.dataset.donor))"
                                 class="font-bold text-[#FF5C2A] hover:underline cursor-pointer"
                             >
                                 Detail &rsaquo;

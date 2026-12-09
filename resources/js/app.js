@@ -14,8 +14,45 @@ Alpine.data('schoolForm', schoolForm);
 window.Alpine = Alpine;
 Alpine.start();
 
-// Initialize GIS Maps on DOM ready
+// CSP-safe dropdown controller (Master Data, User Profile, dll.)
+function initDropdowns() {
+    const dropdowns = document.querySelectorAll('[data-ui-dropdown]');
+    if (!dropdowns.length) return;
+
+    const closeAll = (except = null) => {
+        dropdowns.forEach((dd) => {
+            if (dd === except) return;
+            dd.querySelector('[data-dropdown-panel]')?.classList.add('hidden');
+        });
+    };
+
+    dropdowns.forEach((dd) => {
+        const trigger = dd.querySelector('[data-dropdown-trigger]');
+        const panel = dd.querySelector('[data-dropdown-panel]');
+        if (!trigger || !panel) return;
+
+        trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = panel.classList.contains('hidden');
+            closeAll(dd);
+            panel.classList.toggle('hidden', !willOpen);
+        });
+    });
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-ui-dropdown]')) {
+            closeAll();
+        }
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAll();
+    });
+}
+
+// Initialize GIS Maps & UI controls on DOM ready
 function initAppMaps() {
+    initDropdowns();
     initIndonesiaMap();
     initReportGeofenceMap();
     initRegionBoundaryMap();
