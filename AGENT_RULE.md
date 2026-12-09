@@ -106,6 +106,7 @@ class DamageReportController extends Controller
 
 ### C. Pengecualian Tercatat (Re-mapping)
 - Modul **Domain 1** sudah mengikuti aturan di atas: validasi API di `App\Http\Requests\Api\V1\{Schools,Regions}\*`, query baca di `App\Services\Schools\SchoolQueryService` dan `App\Services\Regions\RegionQueryService`, penulisan di `App\Actions\{Schools,Regions,FacilityCategories}\*`.
+- Halaman admin web Domain 1 ada di `App\Http\Controllers\Admin\{School,Region,FacilityCategory}AdminController`. Controller web wilayah memakai ulang `SearchRegionsRequest` dan `RegionQueryService` dari API; FormRequest khusus web ada di `App\Http\Requests\Regions\*`.
 - Route tidak dipecah ke banyak file: route web ada di `routes/web.php`, route API v1 ada di `routes/api.php`.
 - Pengujian memakai database yang sama dengan pengembangan (lihat `phpunit.xml`). Jangan menjalankan tes yang memakai `RefreshDatabase` (termasuk `tests/Unit/ExampleTest.php`) atau satu folder tes sekaligus, karena seluruh data akan terhapus. Jalankan file tes satu per satu yang memakai `DatabaseTransactions`.
 
