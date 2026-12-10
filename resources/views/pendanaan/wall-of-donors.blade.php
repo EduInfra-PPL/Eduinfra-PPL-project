@@ -2,6 +2,7 @@
     <div 
         x-data="{
             activeTab: 'all',
+            showAllLogs: false,
             selectedDonor: null,
             donorDetailOpen: false,
             bannerDismissed: false,
@@ -13,6 +14,10 @@
             get filteredDisbursements() {
                 if (this.activeTab === 'all') return this.disbursements;
                 return this.disbursements.filter(d => d.term_key === this.activeTab);
+            },
+            get visibleDisbursements() {
+                if (this.showAllLogs || this.activeTab !== 'all') return this.filteredDisbursements;
+                return this.filteredDisbursements.slice(0, 5);
             }
         }"
         class="space-y-8 pb-16 pt-4 max-w-7xl mx-auto"
@@ -328,7 +333,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
-                        <template x-for="item in filteredDisbursements" :key="item.code">
+                        <template x-for="item in visibleDisbursements" :key="item.code">
                             <tr class="hover:bg-slate-50/70 transition-colors">
                                 <!-- ID & Tanggal -->
                                 <td class="py-4 px-6">
@@ -384,8 +389,7 @@
                                 <!-- Dokumen BAP -->
                                 <td class="py-4 px-6 text-right">
                                     <a 
-                                        href="#" 
-                                        @click.prevent="alert('Mengunduh ' + item.bap_file + ' dari arsip digital Kemendikbudristek')" 
+                                        :href="'{{ url('/pendanaan/wall-of-donors/dokumen') }}/' + encodeURIComponent(item.code)"
                                         class="inline-flex items-center gap-1.5 font-bold text-red-500 hover:text-red-700 transition-colors text-xs"
                                     >
                                         <svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 24 24">
@@ -408,13 +412,14 @@
 
             <!-- Table Footer Pagination bar -->
             <div class="p-4 px-6 bg-slate-50/70 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-500 font-medium">
-                <span x-text="'Menampilkan ' + filteredDisbursements.length + ' transaksi pencairan terbaru'"></span>
+                <span x-text="'Menampilkan ' + visibleDisbursements.length + ' dari ' + filteredDisbursements.length + ' transaksi pencairan'"></span>
                 <button 
                     type="button" 
-                    @click="alert('Seluruh 24 log arsip telah tersinkronisasi dengan SIMKeu BPKP.')" 
+                    @click="showAllLogs = !showAllLogs"
+                    x-show="filteredDisbursements.length > 5 && activeTab === 'all'"
                     class="font-bold text-slate-800 hover:text-[#FF5C2A] transition-colors inline-flex items-center gap-1 cursor-pointer"
                 >
-                    <span>Lihat Semua 24 Log</span>
+                    <span x-text="showAllLogs ? 'Tampilkan 5 Terbaru' : ('Lihat Semua ' + filteredDisbursements.length + ' Log')"></span>
                     <span>&rarr;</span>
                 </button>
             </div>
@@ -445,16 +450,15 @@
                 </div>
             </div>
 
-            <button 
-                type="button" 
-                @click="alert('Mengunduh Surat Keterangan Fiskal Form PMK-128 (.PDF)')" 
+            <a 
+                href="{{ route('pendanaan.wall-of-donors.pmk128') }}"
                 class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-[#14171F] hover:bg-slate-800 text-white font-bold text-xs sm:text-sm rounded-2xl transition-all shadow-xs shrink-0 cursor-pointer"
             >
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                 </svg>
-                <span>Form PMK-128 (.PDF)</span>
-            </button>
+                <span>Form PMK-128 (.HTML)</span>
+            </a>
         </div>
 
         <!-- ======================================================== -->
