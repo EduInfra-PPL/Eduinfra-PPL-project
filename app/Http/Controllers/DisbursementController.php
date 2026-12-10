@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Actions\Pendanaan\AttachDisbursementTaxInvoiceAction;
 use App\Actions\Pendanaan\CancelDisbursementAction;
 use App\Actions\Pendanaan\CreateDisbursementAction;
+use App\Actions\Pendanaan\ExportDisbursementsAction;
 use App\Actions\Pendanaan\ListDisbursementsAction;
 use App\Http\Requests\Pendanaan\StoreDisbursementRequest;
 use App\Http\Requests\Pendanaan\UpdateDisbursementTaxInvoiceRequest;
 use App\Models\Disbursement;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Controller Disbursement (Domain 4 — Entitas 13 PRD / PBI-12).
@@ -25,6 +27,14 @@ class DisbursementController extends Controller
     public function index(ListDisbursementsAction $action): View
     {
         return view('pendanaan.pencairan', $action->execute());
+    }
+
+    /**
+     * Ekspor rekapitulasi mutasi pencairan anggaran ke format CSV siap buka di Excel.
+     */
+    public function export(ExportDisbursementsAction $action): StreamedResponse
+    {
+        return $action->execute();
     }
 
     /**
