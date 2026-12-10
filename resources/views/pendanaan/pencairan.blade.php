@@ -140,16 +140,15 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                <button
-                    type="button"
-                    @click="alert('Menyiapkan ekspor Rekapitulasi Mutasi (.XLSX)')"
+                <a
+                    href="{{ route('pendanaan.pencairan.export') }}"
                     class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200/90 hover:border-slate-300 rounded-2xl text-xs font-bold text-slate-700 shadow-xs transition-all cursor-pointer"
                 >
                     <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                     </svg>
-                    <span>Export Rekapitulasi Mutasi (.XLSX)</span>
-                </button>
+                    <span>Export Rekapitulasi Mutasi (.CSV)</span>
+                </a>
                 <a
                     href="#form-pencairan"
                     class="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FF5C2A] hover:bg-[#e04f22] text-white rounded-2xl text-xs font-bold shadow-xs transition-all"
@@ -671,6 +670,14 @@
                                         </td>
                                         <td class="py-4 px-4 text-right whitespace-nowrap">
                                             <div class="inline-flex items-center gap-1.5">
+                                                <a
+                                                    x-show="row.receipt_url"
+                                                    :href="row.receipt_url"
+                                                    target="_blank"
+                                                    class="px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded-lg text-[10px] font-bold transition-colors"
+                                                >
+                                                    BAP
+                                                </a>
                                                 <button
                                                     x-show="row.needs_tax_invoice"
                                                     type="button"
@@ -679,8 +686,16 @@
                                                 >
                                                     + Faktur
                                                 </button>
+                                                <a
+                                                    x-show="!row.needs_tax_invoice && row.tax_invoice_url"
+                                                    :href="row.tax_invoice_url"
+                                                    target="_blank"
+                                                    class="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[10px] font-bold transition-colors"
+                                                >
+                                                    ✓ e-Faktur
+                                                </a>
                                                 <span
-                                                    x-show="!row.needs_tax_invoice"
+                                                    x-show="!row.needs_tax_invoice && !row.tax_invoice_url"
                                                     class="px-2 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-[10px] font-bold"
                                                 >
                                                     ✓ e-Faktur
