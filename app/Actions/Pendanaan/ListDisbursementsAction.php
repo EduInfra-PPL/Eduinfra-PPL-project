@@ -7,6 +7,7 @@ use App\Models\CostEstimate;
 use App\Models\Disbursement;
 use App\Models\RepairProject;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Action ListDisbursementsAction (Domain 4 — PBI-12 Read).
@@ -155,7 +156,14 @@ class ListDisbursementsAction
                 'amount_formatted' => $d->formatted_amount,
                 'progress' => round($progress, 1),
                 'needs_tax_invoice' => $d->tax_invoice_file === null,
+                'receipt_file' => $d->receipt_file,
+                'receipt_url' => ($d->receipt_file && Storage::disk('public')->exists($d->receipt_file))
+                    ? Storage::disk('public')->url($d->receipt_file)
+                    : null,
                 'tax_invoice_file' => $d->tax_invoice_file,
+                'tax_invoice_url' => ($d->tax_invoice_file && Storage::disk('public')->exists($d->tax_invoice_file))
+                    ? Storage::disk('public')->url($d->tax_invoice_file)
+                    : null,
                 'update_tax_url' => route('pendanaan.pencairan.tax-invoice', $d->id),
                 'cancel_url' => route('pendanaan.pencairan.destroy', $d->id),
             ];
