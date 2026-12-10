@@ -90,8 +90,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [AidCampaignController::class, 'index'])->name('index');
         Route::post('/', [AidCampaignController::class, 'store'])->name('store');
         Route::get('/wall-of-donors', [AidContributionController::class, 'wallOfDonors'])->name('wall-of-donors');
+        Route::get('/wall-of-donors/dokumen/{code}', [AidContributionController::class, 'document'])->name('wall-of-donors.document');
+        Route::get('/wall-of-donors/pmk-128', [AidContributionController::class, 'pmk128'])->name('wall-of-donors.pmk128');
         Route::post('/kontribusi', [AidContributionController::class, 'store'])->name('contributions.store');
         Route::get('/pencairan', [DisbursementController::class, 'index'])->name('pencairan');
+        Route::get('/pencairan/export', [DisbursementController::class, 'export'])->name('pencairan.export');
         Route::post('/pencairan', [DisbursementController::class, 'store'])->name('pencairan.store');
         Route::patch('/pencairan/{disbursement}/faktur-pajak', [DisbursementController::class, 'attachTaxInvoice'])
             ->whereNumber('disbursement')
