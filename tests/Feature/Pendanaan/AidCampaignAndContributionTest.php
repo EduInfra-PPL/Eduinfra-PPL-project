@@ -276,4 +276,48 @@ class AidCampaignAndContributionTest extends TestCase
         $response->assertSee('Wall of Donors &amp; Penyaluran CSR', false);
         $response->assertSee('PT Astra International Tbk');
     }
+
+    public function test_wall_of_donors_downloads_bap_document_and_pmk128_certificate(): void
+    {
+        $user = User::factory()->create();
+        $project = $this->createVerifiedRepairProjectWithRab(100_000_000);
+
+        $campaign = AidCampaign::query()->create([
+            'project_id' => $project->id,
+            'title' => 'Kampanye Arsip Dokumen CSR',
+            'target_amount' => 100_000_000,
+            'collected_amount' => 45_000_000,
+            'deadline' => now()->addDays(30)->toDateString(),
+            'status' => 'open',
+        ]);
+
+        $txCode = 'TRX-DOC-'.random_int(1000, 9999);
+        AidContribution::query()->create([
+            'transaction_code' => $txCode,
+            'campaign_id' => $campaign->id,
+            'donor_id' => $user->id,
+            'donor_name' => 'PT Mandiri Peduli Negeri',
+            'donor_unit' => 'TJSL Pusat',
+            'amount_or_goods' => 45_000_000,
+            'contribution_type' => 'cash',
+            'term_stage' => 'Termin 1 (Pondasi)',
+            'verification_note' => 'Terverifikasi BAP',
+            'status' => 'verified',
+        ]);
+
+        $docResponse = $this->actingAs($user)
+            ->get(route('pendanaan.wall-of-donors.document', ['code' => $txCode]));
+
+        $docResponse->assertOk();
+        $docResponse->assertSee($txCode);
+        $docResponse->assertSee('PT Mandiri Peduli Negeri');
+        $this->assertStringContainsString('attachment', (string) $docResponse->headers->get('content-disposition'));
+
+        $pmkResponse = $this->actingAs($user)
+            ->get(route('pendanaan.wall-of-donors.pmk128'));
+
+        $pmkResponse->assertOk();
+        $pmkResponse->assertSee('PMK-128');
+        $this->assertStringContainsString('attachment', (string) $pmkResponse->headers->get('content-disposition'));
+    }
 }
