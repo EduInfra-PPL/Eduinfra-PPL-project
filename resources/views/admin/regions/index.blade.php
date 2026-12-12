@@ -67,13 +67,25 @@
                             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border-2 border-[#14171F]"></span>Terpilih</span>
                         </div>
                     </div>
-                    <div class="relative">
+                    <div class="relative w-full h-[460px] min-h-[460px] rounded-2xl overflow-hidden border border-slate-200/70 bg-[#DCE7F3]"
+                         style="height: 460px; min-height: 460px;">
                         <div id="region-boundary-map"
                              data-selected-id="{{ $selected?->id ?? '' }}"
                              data-select-url="{{ route('admin.regions.index', $filters) }}"
-                             class="h-[420px] w-full rounded-2xl overflow-hidden bg-[#F3F5F8]"></div>
-                        @if ($mapData['features'] === [])
-                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                             class="absolute inset-0 w-full h-full"
+                             style="width: 100%; height: 100%; min-height: 460px;"></div>
+                        @if ($mapData['features'] !== [])
+                            <div class="absolute top-3 left-3 z-10 flex items-center gap-2 pointer-events-none">
+                                <span class="px-3 py-1 rounded-full bg-white/95 backdrop-blur-xs border border-slate-200/80 text-[11px] font-bold text-[#14171F] shadow-xs">
+                                    {{ count($mapData['features']) }} poligon dimuat
+                                </span>
+                            </div>
+                            <button type="button" id="btn-region-map-reset"
+                                    class="absolute bottom-3 left-3 z-10 px-3 py-1.5 rounded-full bg-white/95 hover:bg-white border border-slate-200/80 text-[11px] font-semibold text-slate-700 shadow-sm cursor-pointer transition-colors">
+                                Reset Tampilan Poligon
+                            </button>
+                        @else
+                            <div class="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
                                 <span class="px-3 py-1.5 rounded-full bg-white/90 text-[11px] font-semibold text-slate-500 shadow-sm">Tidak ada poligon untuk ditampilkan.</span>
                             </div>
                         @endif
