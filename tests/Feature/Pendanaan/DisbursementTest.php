@@ -270,4 +270,26 @@ class DisbursementTest extends TestCase
         $this->assertNull($t2->disbursed_at);
         $this->assertSame(30_000_000.0, (float) $project->budget_spent);
     }
+
+    public function test_authenticated_user_can_export_disbursement_ledger_csv(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $project = $this->createProjectWithApprovedRab(100_000_000);
+
+        $this->actingAs($user)->post(route('pendanaan.pencairan.store'), [
+            'project_id' => $project->id,
+            'stage_num' => 1,
+            'receipt_file' => UploadedFile::fake()->create('kuitansi_export.pdf', 64, 'application/pdf'),
+            'otp_code' => '123456',
+        ])->assertRedirect(route('pendanaan.pencairan'));
+
+        $response = $this->actingAs($user)->get(route('pendanaan.pencairan.export'));
+
+        $response->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $response->headers->get('content-type'));
+        $content = $response->streamedContent();
+        $this->assertStringContainsString('Kode Transaksi', $content);
+        $this->assertStringContainsString($project->project_code, $content);
+    }
 }
