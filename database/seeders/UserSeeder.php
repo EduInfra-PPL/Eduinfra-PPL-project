@@ -126,7 +126,7 @@ class UserSeeder extends Seeder
                 'approved_at' => now(),
             ],
 
-            // 5. Akun Pending (Belum Verifikasi)
+            // 5. Akun Pending (Belum Verifikasi — selalu di-reset ke status pending saat seeder dijalankan)
             [
                 'name' => 'Akun Belum Diverifikasi',
                 'email' => 'pending@eduinfra.test',
@@ -140,6 +140,9 @@ class UserSeeder extends Seeder
                 'email_verified_at' => now(),
                 'terms_accepted_at' => now(),
                 'approved_at' => null,
+                'rejected_at' => null,
+                'rejection_reason' => null,
+                'reviewed_by' => null,
             ],
         ];
 
