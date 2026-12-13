@@ -20,6 +20,10 @@
         $resolvedStatus = 'Tamu';
         $resolvedStatusClass = 'text-slate-600 bg-slate-200';
     }
+
+    $notificationFeed = $currentUser
+        ? app(\App\Actions\Ux\GetUserNotificationsAction::class)->execute($currentUser)
+        : ['unread_count' => 0, 'is_marked_read' => true, 'role_label' => 'Tamu', 'items' => []];
 @endphp
 
 <header class="w-full pt-4 lg:pt-6 pb-4 px-4 lg:px-6 antialiased font-sans">
@@ -116,29 +120,113 @@
         <div class="flex flex-wrap items-center gap-3 pt-1">
             
             <!-- Omni Search Pill with Keyboard Shortcut -->
-            <div class="relative flex items-center w-full sm:w-[260px] lg:w-[300px]">
-                <div class="absolute left-3.5 text-slate-400">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"/>
-                    </svg>
+            <div class="relative w-full sm:w-[280px] lg:w-[340px]" data-omni-search>
+                <form method="GET" action="{{ route('omni-search') }}" data-omni-form class="relative flex items-center w-full">
+                    <div class="absolute left-3.5 text-slate-400 pointer-events-none">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35"/>
+                        </svg>
+                    </div>
+                    <input
+                        type="search"
+                        name="q"
+                        value="{{ request('q') }}"
+                        autocomplete="off"
+                        data-omni-input
+                        aria-label="Cari sekolah, tiket laporan, atau proyek"
+                        placeholder="SDN 02 Sambas, NPSN, atau RPT..."
+                        class="w-full pl-9 pr-14 py-2 text-xs font-medium text-slate-800 bg-[#F8FAFC] border border-slate-200/70 rounded-full focus:bg-white focus:border-[#FF5C2A] focus:outline-none transition-all placeholder-slate-400 shadow-xs"
+                    />
+                    <kbd class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-400 bg-white border border-slate-200 rounded-md absolute right-3 pointer-events-none">
+                        Ctrl+K
+                    </kbd>
+                </form>
+
+                <div
+                    data-omni-panel
+                    class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-slate-100 p-1.5 z-50 max-h-96 overflow-y-auto"
+                >
+                    <div data-omni-results class="space-y-0.5"></div>
                 </div>
-                <input 
-                    type="text" 
-                    placeholder="SDN 02 Sambas..." 
-                    class="w-full pl-9 pr-4 py-2 text-xs font-medium text-slate-800 bg-[#F8FAFC] border border-slate-200/70 rounded-full focus:bg-white focus:border-[#FF5C2A] focus:outline-none transition-all placeholder-slate-400 shadow-xs"
-                />
             </div>
 
             <!-- Action & Profile Capsule Group -->
             <div class="flex items-center gap-2.5">
-                
-                <!-- Notification Button -->
-                <button type="button" aria-label="Notifikasi" class="relative w-9 h-9 flex items-center justify-center rounded-full bg-[#F8FAFC] border border-slate-200/70 hover:bg-slate-100 text-slate-600 transition-colors shadow-xs">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                    </svg>
-                    <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-[#FF5C2A] rounded-full border-2 border-white"></span>
-                </button>
+
+                <!-- Notification Bell Dropdown -->
+                <div data-notification-bell>
+                    <x-ui.dropdown align="right" width="w-80 sm:w-96">
+                        <x-slot:trigger>
+                            <button
+                                type="button"
+                                aria-label="Notifikasi"
+                                class="relative w-9 h-9 flex items-center justify-center rounded-full bg-[#F8FAFC] border border-slate-200/70 hover:bg-slate-100 text-slate-600 transition-colors shadow-xs cursor-pointer"
+                            >
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                                </svg>
+                                <span
+                                    data-notification-dot
+                                    class="{{ $notificationFeed['unread_count'] > 0 ? '' : 'hidden' }} absolute top-1.5 right-1.5 w-2 h-2 bg-[#FF5C2A] rounded-full border-2 border-white"
+                                ></span>
+                            </button>
+                        </x-slot:trigger>
+
+                        <x-slot:content>
+                            <div class="px-3 py-2 border-b border-slate-100 flex items-center justify-between gap-2">
+                                <div>
+                                    <div class="text-xs font-extrabold text-[#14171F]">Pusat Notifikasi</div>
+                                    <div class="text-[10px] text-slate-400 font-medium">{{ $notificationFeed['role_label'] }}</div>
+                                </div>
+                                <span
+                                    data-notification-badge
+                                    class="px-2 py-0.5 text-[10px] font-bold rounded-full {{ $notificationFeed['unread_count'] > 0 ? 'bg-[#FFF2ED] text-[#EA4A18]' : 'bg-slate-100 text-slate-500' }}"
+                                >
+                                    {{ $notificationFeed['unread_count'] }} Baru
+                                </span>
+                            </div>
+
+                            <div class="max-h-72 overflow-y-auto divide-y divide-slate-50 my-1">
+                                @forelse ($notificationFeed['items'] as $notif)
+                                    @php
+                                        $pillClass = match ($notif['level']) {
+                                            'urgent' => 'bg-rose-100 text-rose-700',
+                                            'warning' => 'bg-amber-100 text-amber-700',
+                                            'success' => 'bg-emerald-100 text-emerald-700',
+                                            default => 'bg-sky-100 text-sky-700',
+                                        };
+                                    @endphp
+                                    <a href="{{ $notif['url'] }}" class="block px-3 py-2.5 rounded-xl hover:bg-slate-50 transition-colors">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-xs font-bold text-slate-900 truncate">{{ $notif['title'] }}</span>
+                                            <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md shrink-0 {{ $pillClass }}">{{ $notif['time'] }}</span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">{{ $notif['message'] }}</p>
+                                    </a>
+                                @empty
+                                    <div class="px-3 py-6 text-center text-xs text-slate-400">
+                                        Tidak ada pemberitahuan mendesak saat ini.
+                                    </div>
+                                @endforelse
+                            </div>
+
+                            @if ($currentUser && $notificationFeed['items'] !== [])
+                                <div class="pt-1.5 border-t border-slate-100 px-1.5 pb-1">
+                                    <form method="POST" action="{{ route('notifications.read') }}" data-notification-read-form>
+                                        @csrf
+                                        <button
+                                            type="submit"
+                                            @disabled($notificationFeed['is_marked_read'])
+                                            class="w-full py-1.5 px-3 rounded-xl text-[11px] font-bold text-center transition-colors {{ $notificationFeed['is_marked_read'] ? 'bg-slate-100 text-slate-400 opacity-50 cursor-default' : 'bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 cursor-pointer' }}"
+                                        >
+                                            {{ $notificationFeed['is_marked_read'] ? 'Sudah dibaca' : 'Tandai semua sudah dibaca' }}
+                                        </button>
+                                    </form>
+                                </div>
+                            @endif
+                        </x-slot:content>
+                    </x-ui.dropdown>
+                </div>
 
                 <!-- User Identity Capsule: klik untuk membuka menu (Keluar / Masuk) -->
                 <x-ui.dropdown align="right" width="w-56">
