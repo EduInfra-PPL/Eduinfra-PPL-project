@@ -15,6 +15,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Fraud\DisputeTicketController;
 use App\Http\Controllers\Renovasi\RenovasiController;
 use App\Http\Controllers\ReportMediaController;
+use App\Http\Controllers\Ux\NavbarUxController;
 use App\Http\Middleware\EnsureAdminDinas;
 use App\Http\Middleware\EnsureAuditorOrAdmin;
 use Illuminate\Http\Request;
@@ -36,6 +37,12 @@ Route::post('/session/expire-tab', function (Request $request) {
 // Seluruh halaman aplikasi inti wajib login (middleware auth)
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // UX Global: Omni Search Navbar, Notifikasi Lintas Peran & Pusat Informasi Footer
+    Route::get('/omni-search', [NavbarUxController::class, 'omniSearch'])->name('omni-search');
+    Route::get('/notifications', [NavbarUxController::class, 'notifications'])->name('notifications.index');
+    Route::post('/notifications/read', [NavbarUxController::class, 'markNotificationsRead'])->name('notifications.read');
+    Route::get('/informasi/{topic?}', [NavbarUxController::class, 'info'])->name('ux.info');
 
     // Domain 2: Pelaporan & Verifikasi (PBI-04, PBI-05 & PBI-06)
     Route::prefix('reports')->name('reports.')->group(function () {
