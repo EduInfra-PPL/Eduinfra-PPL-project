@@ -17,10 +17,10 @@ const BASEMAP_STYLES = {
             'esri-imagery-source': {
                 type: 'raster',
                 tiles: [
-                    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
                 ],
-                tileSize: 256
-            }
+                tileSize: 256,
+            },
         },
         layers: [
             {
@@ -28,9 +28,9 @@ const BASEMAP_STYLES = {
                 type: 'raster',
                 source: 'esri-imagery-source',
                 minzoom: 0,
-                maxzoom: 19
-            }
-        ]
+                maxzoom: 19,
+            },
+        ],
     },
     'esri-topo': {
         version: 8,
@@ -38,10 +38,10 @@ const BASEMAP_STYLES = {
             'esri-topo-source': {
                 type: 'raster',
                 tiles: [
-                    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
                 ],
-                tileSize: 256
-            }
+                tileSize: 256,
+            },
         },
         layers: [
             {
@@ -49,9 +49,9 @@ const BASEMAP_STYLES = {
                 type: 'raster',
                 source: 'esri-topo-source',
                 minzoom: 0,
-                maxzoom: 19
-            }
-        ]
+                maxzoom: 19,
+            },
+        ],
     },
     'esri-gray': {
         version: 8,
@@ -59,10 +59,10 @@ const BASEMAP_STYLES = {
             'esri-gray-source': {
                 type: 'raster',
                 tiles: [
-                    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+                    'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
                 ],
-                tileSize: 256
-            }
+                tileSize: 256,
+            },
         },
         layers: [
             {
@@ -70,9 +70,9 @@ const BASEMAP_STYLES = {
                 type: 'raster',
                 source: 'esri-gray-source',
                 minzoom: 0,
-                maxzoom: 19
-            }
-        ]
+                maxzoom: 19,
+            },
+        ],
     },
     'big-rupabumi': {
         version: 8,
@@ -80,10 +80,10 @@ const BASEMAP_STYLES = {
             'big-rbi-source': {
                 type: 'raster',
                 tiles: [
-                    'https://geoservices.big.go.id/rbi/rest/services/KARTOGRAFI/RBI_50K_KARTOGRAFI/MapServer/tile/{z}/{y}/{x}'
+                    'https://geoservices.big.go.id/rbi/rest/services/KARTOGRAFI/RBI_50K_KARTOGRAFI/MapServer/tile/{z}/{y}/{x}',
                 ],
-                tileSize: 256
-            }
+                tileSize: 256,
+            },
         },
         layers: [
             {
@@ -91,38 +91,235 @@ const BASEMAP_STYLES = {
                 type: 'raster',
                 source: 'big-rbi-source',
                 minzoom: 0,
-                maxzoom: 19
-            }
-        ]
-    }
+                maxzoom: 19,
+            },
+        ],
+    },
 };
+
+function escapeHtml(value) {
+    const div = document.createElement('div');
+    div.textContent = String(value ?? '');
+
+    return div.innerHTML;
+}
+
+function parseDashboardMapData() {
+    const el = document.getElementById('dashboard-map-data');
+    const empty = {
+        reports: { type: 'FeatureCollection', features: [] },
+        schools_3t: { type: 'FeatureCollection', features: [] },
+        regions_3t_url: '/api/v1/regions/geojson?is_3t=1&simplify=0.01',
+        focused_report_id: null,
+    };
+
+    if (!el) return empty;
+
+    try {
+        const parsed = JSON.parse(el.textContent || '{}');
+
+        return {
+            reports: parsed.reports?.features ? parsed.reports : empty.reports,
+            schools_3t: parsed.schools_3t?.features ? parsed.schools_3t : empty.schools_3t,
+            regions_3t_url: parsed.regions_3t_url || empty.regions_3t_url,
+            focused_report_id: parsed.focused_report_id ?? null,
+        };
+    } catch (err) {
+        console.warn('[map.js] Gagal mengurai #dashboard-map-data:', err);
+
+        return empty;
+    }
+}
+
+function buildReportPopupHtml(props) {
+    const gpsBadge = props.gps_verified === true || props.gps_verified === 'true'
+        ? '<span class="text-[10px] font-semibold text-emerald-600">&#10003; GPS &lt; 250m</span>'
+        : `<span class="text-[10px] font-semibold text-amber-600">${escapeHtml(props.ticket_num || 'Laporan')}</span>`;
+
+    const tierLabel = escapeHtml(props.tier_label || 'WILAYAH 3T');
+    const schoolName = escapeHtml(props.school_name || 'Satuan Pendidikan');
+    const npsn = escapeHtml(props.npsn || '-');
+    const region = escapeHtml(props.region_name || 'Indonesia');
+    const score = escapeHtml(props.urgency_score || props.severity_level || '-');
+    const cost = escapeHtml(props.estimated_cost_formatted || 'Menunggu RAB');
+    const auditUrl = escapeHtml(props.audit_url || '/reports');
+    const csrUrl = escapeHtml(props.csr_url || '/pendanaan');
+
+    return `
+        <div class="p-2.5 min-w-[225px] max-w-[260px] font-sans">
+            <div class="flex items-center justify-between gap-1.5 mb-1.5">
+                <span class="px-1.5 py-0.5 text-[9px] font-bold text-[#FF5C2A] bg-[#FFF2ED] rounded">${tierLabel}</span>
+                ${gpsBadge}
+            </div>
+            <div class="text-xs font-extrabold text-slate-900 leading-snug">${schoolName}</div>
+            <div class="text-[10px] text-slate-500 font-medium mt-0.5">NPSN: ${npsn} &bull; ${region}</div>
+            <div class="mt-2 pt-1.5 border-t border-slate-100 space-y-1 text-[10px]">
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-500 font-semibold">Skor Kerusakan:</span>
+                    <span class="font-extrabold text-[#FF5C2A]">${score} / 5.0</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-500 font-semibold">Estimasi RAB:</span>
+                    <span class="font-bold text-slate-800">${cost}</span>
+                </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-1.5">
+                <a href="${auditUrl}" class="flex-1 text-center py-1 px-2 rounded-full bg-[#14171F] text-white text-[10px] font-semibold hover:bg-slate-800">Lembar Audit</a>
+                <a href="${csrUrl}" class="flex-1 text-center py-1 px-2 rounded-full bg-[#FF5C2A] text-white text-[10px] font-semibold hover:bg-[#EA4A18]">Matching CSR</a>
+            </div>
+        </div>
+    `;
+}
+
+function buildSchoolPopupHtml(props) {
+    const tierText = Number(props.is_3t_tier) > 0 ? `Wilayah 3T Tier-${props.is_3t_tier}` : 'Wilayah 3T';
+
+    return `
+        <div class="p-2 min-w-[190px] font-sans">
+            <span class="inline-block px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 bg-emerald-50 rounded mb-1">${escapeHtml(tierText)}</span>
+            <div class="text-xs font-bold text-slate-900 leading-snug">${escapeHtml(props.school_name || 'Sekolah 3T')}</div>
+            <div class="text-[10px] text-slate-500 mt-0.5">
+                NPSN: ${escapeHtml(props.npsn || '-')} &bull; ${escapeHtml(props.educational_level || '-')}
+            </div>
+            <div class="text-[10px] text-slate-500">${escapeHtml(props.region_name || '')}</div>
+        </div>
+    `;
+}
+
+function renderRealPinsAndClusters(map, mapData) {
+    // 1. Sumber & layer kluster sekolah aktif wilayah 3T
+    if (!map.getSource('dashboard-schools-3t')) {
+        map.addSource('dashboard-schools-3t', {
+            type: 'geojson',
+            data: mapData.schools_3t,
+            cluster: true,
+            clusterMaxZoom: 10,
+            clusterRadius: 48,
+        });
+    } else {
+        map.getSource('dashboard-schools-3t').setData(mapData.schools_3t);
+    }
+
+    if (!map.getLayer('schools-3t-clusters')) {
+        map.addLayer({
+            id: 'schools-3t-clusters',
+            type: 'circle',
+            source: 'dashboard-schools-3t',
+            filter: ['has', 'point_count'],
+            paint: {
+                'circle-color': ['step', ['get', 'point_count'], '#10B981', 15, '#F59E0B', 40, '#EA4A18'],
+                'circle-radius': ['step', ['get', 'point_count'], 15, 15, 19, 40, 23],
+                'circle-stroke-width': 2.5,
+                'circle-stroke-color': '#FFFFFF',
+                'circle-opacity': 0.9,
+            },
+        });
+    }
+
+    if (!map.getLayer('schools-3t-cluster-count')) {
+        map.addLayer({
+            id: 'schools-3t-cluster-count',
+            type: 'symbol',
+            source: 'dashboard-schools-3t',
+            filter: ['has', 'point_count'],
+            layout: {
+                'text-field': ['get', 'point_count_abbreviated'],
+                'text-size': 11,
+                'text-font': ['Noto Sans Bold', 'Open Sans Bold', 'Arial Unicode MS Bold'],
+            },
+            paint: {
+                'text-color': '#FFFFFF',
+            },
+        });
+    }
+
+    if (!map.getLayer('schools-3t-unclustered')) {
+        map.addLayer({
+            id: 'schools-3t-unclustered',
+            type: 'circle',
+            source: 'dashboard-schools-3t',
+            filter: ['!', ['has', 'point_count']],
+            paint: {
+                'circle-color': '#10B981',
+                'circle-radius': 5.5,
+                'circle-stroke-width': 1.5,
+                'circle-stroke-color': '#FFFFFF',
+            },
+        });
+    }
+
+    // 2. Sumber & layer titik laporan kerusakan aktual
+    if (!map.getSource('dashboard-reports')) {
+        map.addSource('dashboard-reports', {
+            type: 'geojson',
+            data: mapData.reports,
+        });
+    } else {
+        map.getSource('dashboard-reports').setData(mapData.reports);
+    }
+
+    if (!map.getLayer('reports-halo')) {
+        map.addLayer({
+            id: 'reports-halo',
+            type: 'circle',
+            source: 'dashboard-reports',
+            filter: ['>=', ['get', 'severity_level'], 4],
+            paint: {
+                'circle-color': '#FF5C2A',
+                'circle-radius': 13,
+                'circle-opacity': 0.22,
+            },
+        });
+    }
+
+    if (!map.getLayer('reports-points')) {
+        map.addLayer({
+            id: 'reports-points',
+            type: 'circle',
+            source: 'dashboard-reports',
+            paint: {
+                'circle-color': [
+                    'case',
+                    ['>', ['get', 'urgency_score_num'], 4.0], '#DC2626',
+                    ['>=', ['get', 'urgency_score_num'], 2.5], '#F59E0B',
+                    '#10B981',
+                ],
+                'circle-radius': 7.5,
+                'circle-stroke-width': 2.5,
+                'circle-stroke-color': '#FFFFFF',
+            },
+        });
+    }
+}
 
 export function initIndonesiaMap() {
     const mapContainer = document.getElementById('indonesia-map');
     if (!mapContainer) return;
 
-    // Load API key from Vite environment
+    // CSP-safe toast dismissal
+    document.querySelectorAll('[data-toast-close]').forEach((btn) => {
+        btn.addEventListener('click', () => btn.closest('aside')?.remove());
+    });
+
     const apiKey = import.meta.env.VITE_MAPTILER_API_KEY;
     if (apiKey) {
         maptilersdk.config.apiKey = apiKey;
     }
 
-    // Coordinates: Center of Indonesian Archipelago
     const indonesiaCenter = [118.0149, -2.5489];
     const initialZoom = 4.6;
+    const mapData = parseDashboardMapData();
 
-    // Initialize MapLibre/MapTiler Map with default OpenStreetMap
     const map = new maptilersdk.Map({
         container: mapContainer,
-        style: maptilersdk.MapStyle.OPENSTREETMAP,
+        style: apiKey ? maptilersdk.MapStyle.OPENSTREETMAP : BASEMAP_STYLES['esri-topo'],
         center: indonesiaCenter,
         zoom: initialZoom,
         minZoom: 3.8,
-        maxZoom: 15,
-        // Boundary constraint for Indonesia region
+        maxZoom: 16,
         maxBounds: [
-            [92.0, -13.5], // Southwest [lng, lat]
-            [144.0, 9.0]   // Northeast [lng, lat]
+            [92.0, -13.5],
+            [144.0, 9.0],
         ],
         navigationControl: false,
         geolocateControl: false,
@@ -131,27 +328,105 @@ export function initIndonesiaMap() {
         forceNoAttributionControl: true,
     });
 
-    // Clean up any remaining MapTiler branding/watermark elements
+    const activePopup = new maptilersdk.Popup({
+        offset: 16,
+        closeButton: true,
+        closeOnClick: true,
+        className: 'eduinfra-popup',
+    });
+
     const cleanWatermark = () => {
         const unwanted = mapContainer.querySelectorAll(
             '.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right, .maplibregl-ctrl, a[href*="maptiler"], a[title*="MapTiler"]'
         );
-        unwanted.forEach(el => el.remove());
+        unwanted.forEach((el) => el.remove());
+    };
+
+    const openReportPopup = (feature) => {
+        if (!feature?.geometry?.coordinates || !feature?.properties) return;
+        activePopup
+            .setLngLat(feature.geometry.coordinates)
+            .setHTML(buildReportPopupHtml(feature.properties))
+            .addTo(map);
+    };
+
+    let interactionsBound = false;
+
+    const bindInteractions = () => {
+        if (interactionsBound) return;
+        interactionsBound = true;
+
+        map.on('click', 'reports-points', (e) => {
+            const feature = e.features?.[0];
+            if (!feature) return;
+            openReportPopup(feature);
+        });
+
+        map.on('click', 'schools-3t-unclustered', (e) => {
+            const feature = e.features?.[0];
+            if (!feature) return;
+            activePopup
+                .setLngLat(feature.geometry.coordinates)
+                .setHTML(buildSchoolPopupHtml(feature.properties))
+                .addTo(map);
+        });
+
+        map.on('click', 'schools-3t-clusters', (e) => {
+            const feature = e.features?.[0];
+            if (!feature) return;
+            const clusterId = feature.properties.cluster_id;
+            map.getSource('dashboard-schools-3t').getClusterExpansionZoom(clusterId, (err, zoom) => {
+                if (err) return;
+                map.easeTo({ center: feature.geometry.coordinates, zoom, duration: 600 });
+            });
+        });
+
+        ['reports-points', 'schools-3t-clusters', 'schools-3t-unclustered'].forEach((layerId) => {
+            map.on('mouseenter', layerId, () => {
+                map.getCanvas().style.cursor = 'pointer';
+            });
+            map.on('mouseleave', layerId, () => {
+                map.getCanvas().style.cursor = '';
+            });
+        });
+
+        // Klik kartu Sekolah Prioritas di panel kanan -> terbang & buka popup titik laporan
+        document.querySelectorAll('[data-priority-card]').forEach((card) => {
+            card.addEventListener('click', (e) => {
+                if (e.target.closest('a, button')) return;
+                const reportId = Number(card.dataset.reportId);
+                const lat = parseFloat(card.dataset.lat);
+                const lng = parseFloat(card.dataset.lng);
+                const match = mapData.reports.features.find((f) => Number(f.properties?.report_id) === reportId);
+
+                if (!isNaN(lat) && !isNaN(lng)) {
+                    map.flyTo({ center: [lng, lat], zoom: 11, essential: true, duration: 900 });
+                }
+                if (match) {
+                    openReportPopup(match);
+                }
+            });
+        });
     };
 
     map.on('load', () => {
-        // Trigger resize to ensure canvas fits 100% full container
         setTimeout(() => map.resize(), 100);
         cleanWatermark();
-        // Render 3 visual static mock pins matching Figma screenshot
-        addVisualMockPins(map);
+        renderRealPinsAndClusters(map, mapData);
+        bindInteractions();
+
+        const focused = mapData.reports.features.find(
+            (f) => Number(f.properties?.report_id) === Number(mapData.focused_report_id)
+        ) || mapData.reports.features[0];
+        if (focused) {
+            openReportPopup(focused);
+        }
     });
 
     map.on('render', cleanWatermark);
     map.on('style.load', cleanWatermark);
     map.on('styledata', cleanWatermark);
 
-    // Dynamic Basemap switching listener from custom events
     window.addEventListener('change-basemap', (e) => {
         const { id } = e.detail;
         const targetStyle = BASEMAP_STYLES[id] || maptilersdk.MapStyle.OPENSTREETMAP;
@@ -162,91 +437,7 @@ export function initIndonesiaMap() {
         }
     });
 
-    // Setup custom zoom & reset controls
     setupMapControls(map, indonesiaCenter, initialZoom);
-}
-
-function addVisualMockPins(map) {
-    // 1. PIN 1: KALBAR / SAMBAS (Cluster 84 with focus tooltip)
-    const sambasCoords = [109.30, 1.30];
-    
-    // Custom HTML Marker Element
-    const sambasEl = document.createElement('div');
-    sambasEl.className = 'relative flex items-center justify-center cursor-pointer select-none';
-    sambasEl.innerHTML = `
-        <span class="absolute w-10 h-10 rounded-full bg-emerald-500/25 animate-ping"></span>
-        <div class="w-8 h-8 rounded-full bg-[#10B981] text-white flex items-center justify-center font-extrabold text-xs shadow-md border-2 border-white z-10">
-            84
-        </div>
-        <span class="absolute -bottom-5 whitespace-nowrap text-[9px] font-bold text-[#FF5C2A] bg-white/90 px-1.5 py-0.5 rounded shadow-xs border border-slate-200/50">
-            KALBAR (KRITIS)
-        </span>
-    `;
-
-    // Tooltip Popup matching the mockup
-    const popupHtml = `
-        <div class="p-2 min-w-[190px] font-sans">
-            <div class="flex items-center justify-between gap-1 mb-1">
-                <span class="px-1.5 py-0.5 text-[9px] font-bold text-[#FF5C2A] bg-[#FFF2ED] rounded">Fokus Terpilih</span>
-                <span class="text-[10px] font-semibold text-emerald-600">✓ GPS Match</span>
-            </div>
-            <div class="text-xs font-bold text-slate-900 leading-tight">SDN 02 Sambas Terluar</div>
-            <div class="text-[10px] text-slate-500 font-medium">NPSN: 10802199 &bull; Kalbar</div>
-            <div class="mt-1.5 pt-1.5 border-t border-slate-100 flex items-center justify-between">
-                <span class="text-[10px] text-slate-500 font-semibold">Skor Kerusakan:</span>
-                <span class="text-[10px] font-extrabold text-[#FF5C2A]">4.8 / 5.0</span>
-            </div>
-        </div>
-    `;
-
-    const popup = new maptilersdk.Popup({
-        offset: 25,
-        closeButton: false,
-        closeOnClick: false,
-        className: 'eduinfra-popup'
-    }).setHTML(popupHtml);
-
-    new maptilersdk.Marker({ element: sambasEl })
-        .setLngLat(sambasCoords)
-        .setPopup(popup)
-        .addTo(map);
-
-    // Open Sambas popup by default as focused school
-    popup.addTo(map);
-
-    // 2. PIN 2: NTT / ALOR (Cluster 68)
-    const nttCoords = [124.70, -8.30];
-    const nttEl = document.createElement('div');
-    nttEl.className = 'relative flex flex-col items-center cursor-pointer select-none';
-    nttEl.innerHTML = `
-        <div class="w-8 h-8 rounded-full bg-[#FF5C2A] text-white flex items-center justify-center font-extrabold text-xs shadow-md border-2 border-white">
-            68
-        </div>
-        <span class="mt-0.5 whitespace-nowrap text-[9px] font-bold text-[#FF5C2A] bg-white/90 px-1.5 py-0.5 rounded shadow-xs border border-slate-200/50">
-            NTT / ALOR (KRITIS)
-        </span>
-    `;
-
-    new maptilersdk.Marker({ element: nttEl })
-        .setLngLat(nttCoords)
-        .addTo(map);
-
-    // 3. PIN 3: PAPUA (Cluster 215 Darurat Tier-1)
-    const papuaCoords = [138.50, -4.80];
-    const papuaEl = document.createElement('div');
-    papuaEl.className = 'relative flex flex-col items-center cursor-pointer select-none';
-    papuaEl.innerHTML = `
-        <div class="w-9 h-9 rounded-full bg-[#EA4A18] text-white flex items-center justify-center font-extrabold text-xs shadow-md border-2 border-white">
-            215
-        </div>
-        <span class="mt-0.5 whitespace-nowrap text-[9px] font-extrabold text-red-600 bg-white/90 px-1.5 py-0.5 rounded shadow-xs border border-red-200">
-            PAPUA (DARURAT)
-        </span>
-    `;
-
-    new maptilersdk.Marker({ element: papuaEl })
-        .setLngLat(papuaCoords)
-        .addTo(map);
 }
 
 function setupMapControls(map, center, zoom) {
@@ -265,12 +456,11 @@ function setupMapControls(map, center, zoom) {
     if (btnReset) {
         btnReset.addEventListener('click', () => {
             map.flyTo({
-                center: center,
-                zoom: zoom,
+                center,
+                zoom,
                 essential: true,
-                duration: 1200
+                duration: 1200,
             });
         });
     }
 }
-
