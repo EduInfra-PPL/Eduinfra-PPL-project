@@ -2,7 +2,13 @@
 
 namespace Tests\Feature\Fraud;
 
+use App\Models\CostEstimate;
+use App\Models\DamageReport;
 use App\Models\DisputeTicket;
+use App\Models\FacilityCategory;
+use App\Models\Region;
+use App\Models\RepairProject;
+use App\Models\School;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
@@ -168,5 +174,144 @@ class DisputeTicketTest extends TestCase
         $this->assertSame(DisputeTicket::STATUS_DISMISSED, $ticket->status);
         $this->assertFalse($ticket->escrow_frozen);
         $this->assertNotNull($ticket->resolved_at);
+    }
+
+    public function test_fraud_detail_page_displays_evidence_files_protocols_and_audit_trail(): void
+    {
+        Storage::fake('public');
+        $auditor = User::factory()->create(['role_enum' => 'auditor_relawan', 'is_verified' => true]);
+
+        $this->actingAs($auditor)->post(route('fraud.store'), [
+            'risk_level' => 'kritis',
+            'target_school_name' => 'SDN Detail Bukti 3T',
+            'target_region_name' => 'Kab. Sambas',
+            'target_vendor_name' => 'CV Bukti Uji',
+            'violation_types' => ['deviasi_sni'],
+            'indication_title' => 'Detail Bukti Forensik PBI-15',
+            'claim_detail' => 'Pengujian tampilan halaman detail bukti fisik dan jejak audit SHA-256.',
+            'evidence_files' => [UploadedFile::fake()->create('lampiran-forensik.pdf', 120, 'application/pdf')],
+            'freeze_escrow' => '1',
+            'issue_sp1' => '1',
+            'integrity_confirmed' => '1',
+        ])->assertRedirect(route('fraud.index'));
+
+        $ticket = DisputeTicket::query()->where('indication_title', 'Detail Bukti Forensik PBI-15')->firstOrFail();
+
+        $this->actingAs($auditor)
+            ->get(route('fraud.show', $ticket))
+            ->assertOk()
+            ->assertSee('lampiran-forensik.pdf')
+            ->assertSee('ESCROW DIBEKUKAN')
+            ->assertSee('SP-1 DITERBITKAN')
+            ->assertSee('Jejak Audit Kronologis');
+    }
+
+    public function test_fraud_create_back_link_adapts_label_for_non_auditor(): void
+    {
+        $guru = User::factory()->create(['role_enum' => 'pelapor_guru', 'is_verified' => true]);
+        $auditor = User::factory()->create(['role_enum' => 'auditor_relawan', 'is_verified' => true]);
+
+        $this->actingAs($guru)
+            ->get(route('fraud.create'))
+            ->assertOk()
+            ->assertSee('Kembali ke Dashboard');
+
+        $this->actingAs($auditor)
+            ->get(route('fraud.create'))
+            ->assertOk()
+            ->assertSee('Kembali ke Konsol Investigasi Fraud');
+    }
+
+    public function test_disbursement_is_blocked_while_project_escrow_is_frozen_and_allowed_after_unfreeze(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['role_enum' => 'admin_dinas', 'is_verified' => true]);
+        $region = Region::query()->first() ?? Region::query()->create([
+            'code' => '9997',
+            'name' => 'Kab. Uji Guard Escrow',
+            'level' => 'kab',
+            'is_3t' => true,
+            'is_tertinggal' => true,
+            'is_terdepan' => false,
+            'is_terluar' => false,
+        ]);
+        $school = School::query()->first() ?? School::query()->create([
+            'region_id' => $region->id,
+            'npsn' => '97'.random_int(100000, 999999),
+            'name' => 'SDN Uji Escrow Block',
+            'educational_level' => 'SD',
+            'address' => 'Jl. Uji 3T',
+            'is_active' => true,
+        ]);
+        $category = FacilityCategory::query()->first() ?? FacilityCategory::query()->create([
+            'name' => 'Sanitasi',
+            'sub_category' => 'Air Bersih',
+            'urgency_weight' => 4,
+            'default_unit' => 'Unit',
+            'is_enabled' => true,
+        ]);
+        $report = DamageReport::query()->create([
+            'ticket_num' => 'TKT-FRZ-'.random_int(10000, 99999),
+            'school_id' => $school->id,
+            'reporter_id' => $admin->id,
+            'category_id' => $category->id,
+            'title' => 'Laporan Uji Pembekuan Escrow',
+            'description' => 'Memastikan pencairan diblokir ketika escrow dibekukan.',
+            'severity_level' => 4,
+            'status' => 'in_repair',
+        ]);
+        $project = RepairProject::query()->create([
+            'project_code' => 'PRI-FRZ-'.random_int(10000, 99999),
+            'school_id' => $school->id,
+            'report_id' => $report->id,
+            'title' => 'Proyek Uji Escrow Guard',
+            'contractor_name' => 'CV Guard Escrow',
+            'budget_allocated' => 100_000_000,
+            'budget_spent' => 0,
+            'target_start' => now()->toDateString(),
+            'target_end' => now()->addDays(60)->toDateString(),
+            'progress_pct' => 25,
+            'status' => 'in_progress',
+        ]);
+        CostEstimate::query()->create([
+            'project_id' => $project->id,
+            'item_name' => 'Pekerjaan Atap Uji Guard',
+            'quantity' => 1,
+            'unit_price' => 100_000_000,
+            'total_price' => 100_000_000,
+            'approval_status' => 'Approved',
+        ]);
+
+        $ticket = $this->createTicket([
+            'project_id' => $project->id,
+            'school_id' => $school->id,
+            'escrow_frozen' => true,
+            'status' => DisputeTicket::STATUS_UNDER_INVESTIGATION,
+        ]);
+
+        // Ketika escrow dibekukan, pencairan harus tertolak oleh validasi
+        $this->actingAs($admin)
+            ->post(route('pendanaan.pencairan.store'), [
+                'project_id' => $project->id,
+                'stage_num' => 1,
+                'receipt_file' => UploadedFile::fake()->create('kuitansi_blocked.pdf', 120, 'application/pdf'),
+                'otp_code' => '849201',
+            ])
+            ->assertSessionHasErrors(['project_id']);
+
+        // Setelah pembekuan dicabut, pencairan dapat diproses kembali
+        $this->actingAs($admin)
+            ->post(route('fraud.protocol', $ticket), ['action_type' => 'unfreeze_escrow'])
+            ->assertRedirect();
+
+        $this->actingAs($admin)
+            ->post(route('pendanaan.pencairan.store'), [
+                'project_id' => $project->id,
+                'stage_num' => 1,
+                'receipt_file' => UploadedFile::fake()->create('kuitansi_unfrozen.pdf', 120, 'application/pdf'),
+                'otp_code' => '849201',
+            ])
+            ->assertRedirect(route('pendanaan.pencairan'))
+            ->assertSessionHas('success');
     }
 }
