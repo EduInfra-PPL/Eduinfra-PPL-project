@@ -1,7 +1,8 @@
 import * as maptilersdk from '@maptiler/sdk';
+import '@maptiler/sdk/dist/maptiler-sdk.css';
 
 /**
- * Peta poligon batas wilayah di halaman admin (PBI-02 / FR-02).
+ * Peta poligon batas wilayah di halaman admin (PBI-02 / FR-02 — SCRUM-43 CRIT-03).
  * Data GeoJSON disisipkan server di <script type="application/json" id="region-boundary-data">;
  * wilayah 3T diwarnai oranye, wilayah terpilih diberi garis tebal, klik poligon membuka detailnya.
  */
@@ -23,10 +24,14 @@ const INDONESIA_BOUNDS = [[94.5, -11.5], [141.5, 6.5]];
 
 /** Kotak pembatas [[minLng, minLat], [maxLng, maxLat]] dari daftar fitur, atau null bila kosong. */
 function featureBounds(features) {
-    let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+    let minLng = Infinity;
+    let minLat = Infinity;
+    let maxLng = -Infinity;
+    let maxLat = -Infinity;
 
     const visit = (coords) => {
-        if (typeof coords[0] === 'number') {
+        if (!Array.isArray(coords) || coords.length === 0) return;
+        if (typeof coords[0] === 'number' && typeof coords[1] === 'number') {
             minLng = Math.min(minLng, coords[0]);
             maxLng = Math.max(maxLng, coords[0]);
             minLat = Math.min(minLat, coords[1]);
@@ -36,44 +41,44 @@ function featureBounds(features) {
         }
         coords.forEach(visit);
     };
-    features.forEach((feature) => visit(feature.geometry.coordinates));
+
+    features.forEach((feature) => {
+        if (feature?.geometry?.coordinates) {
+            visit(feature.geometry.coordinates);
+        }
+    });
 
     return Number.isFinite(minLng) ? [[minLng, minLat], [maxLng, maxLat]] : null;
 }
 
 function escapeHtml(text) {
     const div = document.createElement('div');
-    div.textContent = text;
+    div.textContent = String(text ?? '');
 
     return div.innerHTML;
 }
 
-export function initRegionBoundaryMap() {
-    const container = document.getElementById('region-boundary-map');
-    const dataEl = document.getElementById('region-boundary-data');
-    if (!container || !dataEl) return;
-
-    const data = JSON.parse(dataEl.textContent);
-    const selectedId = Number(container.dataset.selectedId) || 0;
-    const selectUrl = container.dataset.selectUrl;
-
-    const apiKey = import.meta.env.VITE_MAPTILER_API_KEY;
-    if (apiKey) {
-        maptilersdk.config.apiKey = apiKey;
+function parseBoundaryData(dataEl) {
+    try {
+        const parsed = JSON.parse(dataEl.textContent || '{}');
+        if (parsed && Array.isArray(parsed.features)) {
+            return parsed;
+        }
+    } catch (err) {
+        console.warn('[regionBoundaryMap] Gagal mengurai GeoJSON wilayah:', err);
     }
 
-    const map = new maptilersdk.Map({
-        container,
-        style: apiKey ? maptilersdk.MapStyle.DATAVIZ : OSM_RASTER_STYLE,
-        bounds: INDONESIA_BOUNDS,
-        navigationControl: true,
-        geolocateControl: false,
-        maptilerLogo: false,
-    });
+    return { type: 'FeatureCollection', features: [] };
+}
 
-    map.on('load', () => {
+function renderRegionLayers(map, data, selectedId) {
+    if (map.getSource('regions')) {
+        map.getSource('regions').setData(data);
+    } else {
         map.addSource('regions', { type: 'geojson', data, promoteId: 'id' });
+    }
 
+    if (!map.getLayer('regions-fill')) {
         map.addLayer({
             id: 'regions-fill',
             type: 'fill',
@@ -88,15 +93,21 @@ export function initRegionBoundaryMap() {
                 ],
             },
         });
+    }
+
+    if (!map.getLayer('regions-line')) {
         map.addLayer({
             id: 'regions-line',
             type: 'line',
             source: 'regions',
             paint: {
                 'line-color': ['case', ['get', 'is_3t'], '#EA4A18', '#475569'],
-                'line-width': 1,
+                'line-width': 1.25,
             },
         });
+    }
+
+    if (!map.getLayer('regions-selected')) {
         map.addLayer({
             id: 'regions-selected',
             type: 'line',
@@ -104,15 +115,107 @@ export function initRegionBoundaryMap() {
             filter: ['==', ['get', 'id'], selectedId],
             paint: { 'line-color': '#14171F', 'line-width': 3 },
         });
+    }
+}
 
-        const selected = data.features.filter((f) => f.properties.id === selectedId);
-        const bounds = featureBounds(selected.length ? selected : data.features);
-        if (bounds) {
-            map.fitBounds(bounds, { padding: 40, maxZoom: 10, duration: 0 });
-        }
+export function initRegionBoundaryMap() {
+    const container = document.getElementById('region-boundary-map');
+    const dataEl = document.getElementById('region-boundary-data');
+    if (!container || !dataEl || container.dataset.mapInitialized === '1') return;
 
-        bindInteractions(map, selectUrl);
+    container.dataset.mapInitialized = '1';
+
+    // Pastikan dimensi container non-zero sebelum MapTiler menginisialisasi kanvas WebGL.
+    if (container.clientHeight < 200) {
+        container.style.height = '460px';
+        container.style.minHeight = '460px';
+    }
+
+    const data = parseBoundaryData(dataEl);
+    const selectedId = Number(container.dataset.selectedId) || 0;
+    const selectUrl = container.dataset.selectUrl;
+
+    const apiKey = import.meta.env.VITE_MAPTILER_API_KEY;
+    if (apiKey) {
+        maptilersdk.config.apiKey = apiKey;
+    }
+
+    let usingFallbackStyle = !apiKey;
+
+    const map = new maptilersdk.Map({
+        container,
+        style: apiKey ? maptilersdk.MapStyle.DATAVIZ : OSM_RASTER_STYLE,
+        bounds: INDONESIA_BOUNDS,
+        fitBoundsOptions: { padding: 24 },
+        navigationControl: true,
+        geolocateControl: false,
+        maptilerLogo: false,
     });
+
+    const selectedFeatures = data.features.filter((f) => Number(f.properties?.id) === selectedId);
+    const initialBounds = featureBounds(selectedFeatures.length ? selectedFeatures : data.features);
+
+    const fitToTarget = (duration = 0) => {
+        if (initialBounds) {
+            map.fitBounds(initialBounds, { padding: 40, maxZoom: 10, duration });
+        } else {
+            map.fitBounds(INDONESIA_BOUNDS, { padding: 24, duration });
+        }
+    };
+
+    let interactionsBound = false;
+
+    const hydrateMap = () => {
+        renderRegionLayers(map, data, selectedId);
+        map.resize();
+        fitToTarget(0);
+
+        if (!interactionsBound) {
+            bindInteractions(map, selectUrl);
+            interactionsBound = true;
+        }
+    };
+
+    map.on('load', () => {
+        hydrateMap();
+        requestAnimationFrame(() => map.resize());
+        setTimeout(() => {
+            map.resize();
+            fitToTarget(0);
+        }, 180);
+    });
+
+    map.on('style.load', () => {
+        renderRegionLayers(map, data, selectedId);
+        map.resize();
+    });
+
+    // Fallback otomatis ke raster OSM bila style MapTiler gagal dimuat (API key tidak valid / jaringan).
+    map.on('error', (event) => {
+        if (!usingFallbackStyle && event?.error && !map.isStyleLoaded()) {
+            usingFallbackStyle = true;
+            map.setStyle(OSM_RASTER_STYLE);
+        }
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => map.resize());
+        observer.observe(container);
+    }
+
+    window.addEventListener('resize', () => map.resize());
+
+    const resetBtn = document.getElementById('btn-region-map-reset');
+    if (resetBtn) {
+        resetBtn.addEventListener('click', () => {
+            const allBounds = featureBounds(data.features);
+            if (allBounds) {
+                map.fitBounds(allBounds, { padding: 40, maxZoom: 10, duration: 500 });
+            } else {
+                map.fitBounds(INDONESIA_BOUNDS, { padding: 24, duration: 500 });
+            }
+        });
+    }
 }
 
 function bindInteractions(map, selectUrl) {
@@ -120,6 +223,7 @@ function bindInteractions(map, selectUrl) {
     let hoveredId = null;
 
     const setHover = (id) => {
+        if (!map.getSource('regions')) return;
         if (hoveredId !== null) {
             map.setFeatureState({ source: 'regions', id: hoveredId }, { hover: false });
         }
@@ -130,7 +234,9 @@ function bindInteractions(map, selectUrl) {
     };
 
     map.on('mousemove', 'regions-fill', (e) => {
-        const props = e.features[0].properties;
+        const feature = e.features?.[0];
+        if (!feature) return;
+        const props = feature.properties;
         map.getCanvas().style.cursor = 'pointer';
         setHover(props.id);
         const tag = props.is_3t ? ' · 3T' : '';
@@ -148,9 +254,10 @@ function bindInteractions(map, selectUrl) {
     });
 
     map.on('click', 'regions-fill', (e) => {
-        if (!selectUrl) return;
+        const feature = e.features?.[0];
+        if (!selectUrl || !feature) return;
         const url = new URL(selectUrl, window.location.origin);
-        url.searchParams.set('id', e.features[0].properties.id);
+        url.searchParams.set('id', feature.properties.id);
         window.location.assign(url.toString());
     });
 }
