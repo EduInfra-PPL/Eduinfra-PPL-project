@@ -26,16 +26,41 @@ class SchoolQueryService
     /** Titik dari (lng, lat) - urutan bind: lng, lat. */
     private const POINT = 'ST_SetSRID(ST_MakePoint(CAST(? AS float8), CAST(? AS float8)), 4326)::geography';
 
+    /**
+     * Pola POSIX PostgreSQL untuk menandai data OSM yang terindikasi bukan sekolah formal SD/SMP/SMA/SMK
+     * (mis. perguruan tinggi, akademi/akbid, aula/asrama/kantor, PAUD/TK/TPA/DTA, pondok/kursus, atau nama generik).
+     */
+    public const NON_SCHOOL_OSM_PG_REGEX = '(^|\\W)(universitas|institut|akademi|akbid|akper|stie|stikom|stikes|stain|iain|uin|politeknik|poltek|kampus|fakultas|rektorat|asrama|kantin|aula|sekretariat|kantor|masjid|mushola|gereja|paud|tk|kb|ra|tpq|tpa|dta|kursus|bimbel|les|pondok\\s+pesantren|komplek|dayah)($|\\W)|^\\s*(sd|smp|sma|smk|ma|mi|mts)\\s*$';
+
+    /** Pola PCRE setara untuk pemeriksaan di PHP (badge penanda di daftar sekolah admin). */
+    private const NON_SCHOOL_OSM_PHP_REGEX = '/(?:^|\W)(?:universitas|institut|akademi|akbid|akper|stie|stikom|stikes|stain|iain|uin|politeknik|poltek|kampus|fakultas|rektorat|asrama|kantin|aula|sekretariat|kantor|masjid|mushola|gereja|paud|tk|kb|ra|tpq|tpa|dta|kursus|bimbel|les|pondok\s+pesantren|komplek|dayah)(?:$|\W)|^\s*(?:sd|smp|sma|smk|ma|mi|mts)\s*$/i';
+
     /** schools s JOIN regions r. */
     public function baseQuery(): Builder
     {
         return DB::table('schools as s')->join('regions as r', 'r.id', '=', 's.region_id');
     }
 
+    /** Cek apakah baris sekolah bersumber OSM terindikasi non-sekolah formal. */
+    public function isSuspectedNonSchoolOsm(object $row): bool
+    {
+        if (($row->source ?? null) !== 'osm') {
+            return false;
+        }
+
+        return (bool) preg_match(self::NON_SCHOOL_OSM_PHP_REGEX, (string) ($row->name ?? ''));
+    }
+
+    /** Kondisi SQL PostgreSQL untuk baris OSM terindikasi non-sekolah formal. */
+    public function suspectedNonSchoolOsmSql(string $alias = 's'): string
+    {
+        return "({$alias}.source = 'osm' AND {$alias}.name ~* ?)";
+    }
+
     /**
      * Terapkan filter pencarian ke query baseQuery().
      *
-     * @param  array{q?: ?string, level?: ?string, region_id?: ?int, region_code?: ?string, is_3t?: ?bool, category?: ?string}  $filters
+     * @param  array{q?: ?string, level?: ?string, region_id?: ?int, region_code?: ?string, is_3t?: ?bool, category?: ?string, source?: ?string, osm_quality?: ?string}  $filters
      */
     public function applyFilters(Builder $query, array $filters): Builder
     {
@@ -59,6 +84,14 @@ class SchoolQueryService
         }
         if (filled($filters['category'] ?? null)) {
             $query->where('r.'.ThreeTCategory::from($filters['category'])->column(), true);
+        }
+        if (filled($filters['source'] ?? null) && in_array($filters['source'], ['dapodik', 'osm', 'manual'], true)) {
+            $query->where('s.source', $filters['source']);
+        }
+        if (($filters['osm_quality'] ?? null) === 'non_school_osm') {
+            $query->whereRaw($this->suspectedNonSchoolOsmSql('s'), [self::NON_SCHOOL_OSM_PG_REGEX]);
+        } elseif (($filters['osm_quality'] ?? null) === 'formal') {
+            $query->whereRaw('NOT '.$this->suspectedNonSchoolOsmSql('s'), [self::NON_SCHOOL_OSM_PG_REGEX]);
         }
 
         return $query;
