@@ -3,6 +3,11 @@
     $categories = ['tertinggal' => 'Tertinggal', 'terdepan' => 'Terdepan', 'terluar' => 'Terluar'];
     $sourceLabels = ['dapodik' => 'Dapodik', 'osm' => 'OSM', 'manual' => 'Manual'];
     $statusOptions = ['aktif' => 'Aktif', 'nonaktif' => 'Nonaktif'];
+    $osmQualityOptions = [
+        '' => 'Semua kualitas data',
+        'formal' => 'Sekolah Formal (Saring Non-Sekolah)',
+        'non_school_osm' => 'Indikasi Non-Sekolah (OSM)',
+    ];
 @endphp
 
 <x-layouts.app active="master-data" title="Profil Sekolah - EduInfra Tracker">
@@ -39,6 +44,25 @@
 
             {{-- Tabel sekolah --}}
             <div class="lg:col-span-2 bg-white rounded-2xl lg:rounded-3xl p-5 lg:p-6 shadow-sm border border-slate-100">
+                @if (($stats['suspected_non_school'] ?? 0) > 0)
+                    <div class="mb-4 px-4 py-3 rounded-2xl bg-amber-50 border border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                        <div>
+                            <span class="font-bold">Penandaan Kualitas OSM:</span>
+                            Terdeteksi <strong>{{ number_format($stats['suspected_non_school']) }}</strong> entri OSM terindikasi non-sekolah formal (akademi, aula, PAUD/TK, pondok, dll.).
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <a href="{{ route('admin.schools.index', array_merge($filters, ['osm_quality' => 'non_school_osm'])) }}"
+                               class="px-3 py-1 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition-colors">
+                                Tinjau Non-Sekolah
+                            </a>
+                            <a href="{{ route('admin.schools.index', array_merge($filters, ['osm_quality' => 'formal'])) }}"
+                               class="px-3 py-1 rounded-full bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-semibold transition-colors">
+                                Saring Formal Saja
+                            </a>
+                        </div>
+                    </div>
+                @endif
+
                 <form method="GET" action="{{ route('admin.schools.index') }}" class="flex flex-wrap gap-2">
                     <input type="text" name="q" value="{{ $filters['q'] ?? '' }}" placeholder="Cari NPSN atau nama sekolah"
                            class="flex-1 min-w-[180px] px-4 py-2 text-xs rounded-full bg-[#F8FAFC] border border-slate-200/70 focus:border-[#FF5C2A] focus:bg-white focus:outline-none">
@@ -57,6 +81,17 @@
                         <option value="">Semua kategori 3T</option>
                         @foreach ($categories as $value => $label)
                             <option value="{{ $value }}" @selected(($filters['category'] ?? '') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <select name="source" class="px-3 py-2 text-xs rounded-full bg-[#F8FAFC] border border-slate-200/70">
+                        <option value="">Semua sumber</option>
+                        @foreach ($sourceLabels as $value => $label)
+                            <option value="{{ $value }}" @selected(($filters['source'] ?? '') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <select name="osm_quality" class="px-3 py-2 text-xs rounded-full bg-[#F8FAFC] border border-slate-200/70">
+                        @foreach ($osmQualityOptions as $value => $label)
+                            <option value="{{ $value }}" @selected(($filters['osm_quality'] ?? '') === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
                     <select name="status" class="px-3 py-2 text-xs rounded-full bg-[#F8FAFC] border border-slate-200/70">
@@ -87,6 +122,13 @@
                                     </td>
                                     <td class="py-3 pr-4">
                                         <a href="{{ route('admin.schools.index', array_merge($filters, ['id' => $school->id])) }}" class="font-bold text-[#14171F] hover:text-[#FF5C2A]">{{ $school->name }}</a>
+                                        @if (!empty($school->is_suspected_non_school))
+                                            <div class="mt-1">
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                                                    Indikasi Non-Sekolah (OSM)
+                                                </span>
+                                            </div>
+                                        @endif
                                     </td>
                                     <td class="py-3 pr-4 font-semibold">{{ $school->educational_level }}</td>
                                     <td class="py-3 pr-4">
@@ -126,6 +168,13 @@
                     <p class="text-[10px] font-bold tracking-wide text-slate-400 uppercase">Detail Sekolah</p>
                     <h2 class="mt-1 text-lg font-extrabold text-[#14171F]">{{ $selected->name }}</h2>
                     <p class="text-xs text-slate-500 font-mono">NPSN {{ $selected->npsn ?? '-' }}</p>
+
+                    @if (!empty($selected->is_suspected_non_school))
+                        <div class="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                            <p class="font-bold">Indikasi Non-Sekolah (OSM)</p>
+                            <p class="mt-0.5">Entri ini berasal dari OpenStreetMap dan terdeteksi berpotensi bukan satuan pendidikan formal SD/SMP/SMA/SMK. Tinjau ulang atau nonaktifkan bila tidak relevan.</p>
+                        </div>
+                    @endif
 
                     <dl class="mt-5 space-y-3 text-xs">
                         <div class="flex justify-between gap-3"><dt class="text-slate-500">Jenjang</dt><dd class="font-semibold">{{ $selected->educational_level }}</dd></div>
