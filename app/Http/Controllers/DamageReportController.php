@@ -79,21 +79,33 @@ class DamageReportController extends Controller
 
     /**
      * Tampilkan formulir pelaporan kerusakan baru (Langkah 1).
+     * Pencarian sekolah dilakukan dinamis ke /api/v1/schools agar seluruh 22.737+ sekolah dapat dipilih (SCRUM-43 HIGH-02).
      */
-    public function create(): View
+    public function create(Request $request): View
     {
-        // Dropdown dibatasi agar halaman tidak kehabisan memori (data puluhan ribu baris).
-        // Ditambahkan selectRaw ST_Y & ST_X untuk ekstraksi koordinat WGS84 radar visualizer (PBI-05).
-        $schools = School::active()
-            ->select(['id', 'npsn', 'name', 'region_id', 'educational_level', 'address'])
+        $schoolQuery = fn () => School::active()
+            ->select(['id', 'npsn', 'name', 'region_id', 'educational_level', 'address', 'source'])
             ->selectRaw('ST_Y(coordinates::geometry) as latitude, ST_X(coordinates::geometry) as longitude')
-            ->with(['region:id,name,code,is_3t_tier'])
-            ->orderBy('name')
-            ->limit(1000)
-            ->get();
+            ->with(['region:id,name,code,is_3t_tier,is_3t']);
+
+        $requestedSchoolId = old('school_id', $request->query('school_id'));
+
+        $selectedSchool = $requestedSchoolId
+            ? $schoolQuery()->where('id', (int) $requestedSchoolId)->first()
+            : null;
+
+        if (! $selectedSchool) {
+            $selectedSchool = $schoolQuery()
+                ->orderByRaw("CASE WHEN source = 'dapodik' THEN 0 ELSE 1 END")
+                ->orderBy('name')
+                ->first();
+        }
+
+        $schools = collect($selectedSchool ? [$selectedSchool] : []);
+        $totalActiveSchools = School::active()->count();
         $categories = FacilityCategory::where('is_enabled', true)->orderBy('urgency_weight', 'desc')->get();
 
-        return view('reports.create', compact('schools', 'categories'));
+        return view('reports.create', compact('schools', 'selectedSchool', 'totalActiveSchools', 'categories'));
     }
 
     /**

@@ -110,45 +110,74 @@
                         </div>
                     </div>
 
-                    <!-- Field 1: Pemilihan Satuan Pendidikan (Sekolah) -->
+                    <!-- Field 1: Pemilihan Satuan Pendidikan (Sekolah — Pencarian Dinamis /api/v1/schools) -->
+                    @php
+                        $initialSchool = $selectedSchool ?? $schools->first();
+                        $initialTier = $initialSchool?->region?->is_3t_tier ?? 0;
+                        $initialTierLabel = $initialTier > 0
+                            ? "Wilayah 3T Tier-{$initialTier} Prioritas Afirmasi"
+                            : (($initialSchool?->region?->is_3t ?? false) ? 'Wilayah Prioritas 3T' : 'Wilayah Reguler Non-3T');
+                    @endphp
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
-                            <label for="school_id" class="text-xs font-bold text-slate-700">
+                            <label for="schoolSearchInput" class="text-xs font-bold text-slate-700">
                                 Pencarian NPSN / Satuan Pendidikan <span class="text-rose-500">*</span>
                             </label>
                             <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60">
                                 <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>
-                                Terhubung Dapodik
+                                {{ number_format($totalActiveSchools ?? 0) }} Sekolah Terindeks
                             </span>
                         </div>
 
-                        <div class="relative">
-                            <select 
-                                name="school_id" 
-                                id="school_id" 
-                                required
-                                class="w-full py-2.5 pl-3 pr-8 text-xs font-semibold text-slate-900 bg-[#F8FAFC] border @error('school_id') border-rose-400 @else border-slate-200 @enderror rounded-xl focus:bg-white focus:border-[#FF5C2A] focus:outline-none transition-colors"
-                            >
-                                <option value="" disabled {{ old('school_id') ? '' : 'selected' }}>-- Pilih Satuan Pendidikan Terdaftar --</option>
-                                @forelse ($schools as $school)
-                                    <option 
-                                        value="{{ $school->id }}" 
-                                        data-npsn="{{ $school->npsn }}"
-                                        data-name="{{ $school->name }}"
-                                        data-region="{{ $school->region->name ?? 'Wilayah 3T' }}"
-                                        data-level="{{ $school->educational_level }}"
-                                        data-tier="{{ $school->region->is_3t_tier ?? 1 }}"
-                                        data-address="{{ $school->address ?? 'Lokasi Sekolah' }}"
-                                        data-lat="{{ $school->latitude ?? 1.1892 }}"
-                                        data-lng="{{ $school->longitude ?? 109.3218 }}"
-                                        {{ old('school_id', $loop->first ? $school->id : '') == $school->id ? 'selected' : '' }}
-                                    >
-                                        {{ $school->npsn }} &mdash; {{ $school->name }} ({{ $school->region->name ?? 'Nasional' }})
-                                    </option>
-                                @empty
-                                    <option value="1">10802199 &mdash; SDN 02 Sambas Terluar (Kab. Sambas)</option>
-                                @endforelse
-                            </select>
+                        <input
+                            type="hidden"
+                            name="school_id"
+                            id="school_id"
+                            value="{{ old('school_id', $initialSchool?->id ?? '') }}"
+                            data-npsn="{{ $initialSchool?->npsn ?? '' }}"
+                            data-name="{{ $initialSchool?->name ?? '' }}"
+                            data-region="{{ $initialSchool?->region?->name ?? 'Wilayah 3T' }}"
+                            data-level="{{ $initialSchool?->educational_level ?? 'SD' }}"
+                            data-tier="{{ $initialTier }}"
+                            data-is-3t="{{ ($initialSchool?->region?->is_3t ?? false) ? '1' : '0' }}"
+                            data-address="{{ $initialSchool?->address ?? 'Lokasi Sekolah' }}"
+                            data-lat="{{ $initialSchool?->latitude ?? 1.1892 }}"
+                            data-lng="{{ $initialSchool?->longitude ?? 109.3218 }}"
+                            required
+                        />
+
+                        <div class="relative" id="schoolSearchContainer" data-api-url="{{ url('/api/v1/schools') }}">
+                            <div class="relative">
+                                <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.25 5.25a7.5 7.5 0 0011.4 11.4z"/></svg>
+                                </span>
+                                <input
+                                    type="text"
+                                    id="schoolSearchInput"
+                                    autocomplete="off"
+                                    value="{{ $initialSchool ? (($initialSchool->npsn ? $initialSchool->npsn . ' — ' : '') . $initialSchool->name) : '' }}"
+                                    placeholder="Ketik nama sekolah atau NPSN (mis. SDN, SMPN, 10802199)..."
+                                    class="w-full py-2.5 pl-9 pr-16 text-xs font-semibold text-slate-900 bg-[#F8FAFC] border @error('school_id') border-rose-400 @else border-slate-200 @enderror rounded-xl focus:bg-white focus:border-[#FF5C2A] focus:outline-none transition-colors"
+                                />
+                                <div class="absolute inset-y-0 right-2 flex items-center gap-1">
+                                    <span id="schoolSearchSpinner" class="hidden text-slate-400">
+                                        <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                                    </span>
+                                    <button type="button" id="schoolSearchClearBtn" title="Bersihkan pencarian"
+                                            class="px-1.5 py-0.5 text-[10px] font-bold text-slate-500 hover:text-slate-800 rounded-md hover:bg-slate-200/70 transition-colors cursor-pointer">
+                                        Ganti
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Dynamic API Search Dropdown -->
+                            <div id="schoolSearchDropdown"
+                                 class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl z-40 overflow-hidden">
+                                <div id="schoolSearchMeta" class="px-3.5 py-2 bg-slate-50 border-b border-slate-100 text-[10px] font-semibold text-slate-500">
+                                    Ketik minimal 2 karakter untuk mencari di seluruh database sekolah...
+                                </div>
+                                <ul id="schoolSearchResults" class="max-h-64 overflow-y-auto divide-y divide-slate-100 text-xs"></ul>
+                            </div>
                         </div>
                         @error('school_id')
                             <p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ $message }}</p>
@@ -163,10 +192,10 @@
                                     </div>
                                     <div>
                                         <h3 id="previewSchoolName" class="text-xs font-extrabold text-[#14171F]">
-                                            {{ $schools->first()->npsn ?? '10802199' }} &mdash; {{ $schools->first()->name ?? 'SDN 02 Sambas Terluar' }}
+                                            {{ $initialSchool?->npsn ?? '10802199' }} &mdash; {{ $initialSchool?->name ?? 'SDN 02 Sambas Terluar' }}
                                         </h3>
                                         <p id="previewSchoolAddress" class="text-[11px] text-slate-500 font-medium">
-                                            {{ $schools->first()->address ?? 'Desa Temajuk, Kec. Paloh, Kab. Sambas, Kalimantan Barat' }}
+                                            {{ $initialSchool?->address ?? 'Desa Temajuk, Kec. Paloh, Kab. Sambas, Kalimantan Barat' }}
                                         </p>
                                     </div>
                                 </div>
@@ -174,15 +203,15 @@
 
                             <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/60 text-[10px] font-semibold">
                                 <span id="previewSchoolLevel" class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">
-                                    Jenjang: {{ $schools->first()->educational_level ?? 'SD' }}
+                                    Jenjang: {{ $initialSchool?->educational_level ?? 'SD' }}
                                 </span>
                                 <span class="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center gap-1 font-bold">
                                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                    <span id="previewSchoolTier">Wilayah 3T Tier-1 Prioritas Afirmasi</span>
+                                    <span id="previewSchoolTier">{{ $initialTierLabel }}</span>
                                 </span>
                                 <span class="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 flex items-center gap-1">
                                     <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                    Data Pokok Dapodik Aktif
+                                    Pencarian Langsung API Master Sekolah
                                 </span>
                             </div>
                         </div>
@@ -772,49 +801,198 @@
             }
         }
 
-        // Update koordinat ketika sekolah diubah
-        const schoolSelect = document.getElementById('school_id');
-        if (schoolSelect) {
-            schoolSelect.addEventListener('change', function() {
-                const opt = this.options[this.selectedIndex];
-                if (opt && opt.value) {
-                    const npsn = opt.dataset.npsn || '';
-                    const name = opt.dataset.name || opt.text.split('—')[1]?.trim() || opt.text;
-                    const address = opt.dataset.address || '';
-                    const level = opt.dataset.level || 'SD';
-                    const tier = opt.dataset.tier || '1';
-                    const region = opt.dataset.region || 'Wilayah 3T';
+        // Pencarian dinamis sekolah ke /api/v1/schools (SCRUM-43 HIGH-02)
+        const schoolInput = document.getElementById('school_id');
+        const schoolSearchContainer = document.getElementById('schoolSearchContainer');
+        const schoolSearchInput = document.getElementById('schoolSearchInput');
+        const schoolSearchDropdown = document.getElementById('schoolSearchDropdown');
+        const schoolSearchResults = document.getElementById('schoolSearchResults');
+        const schoolSearchMeta = document.getElementById('schoolSearchMeta');
+        const schoolSearchSpinner = document.getElementById('schoolSearchSpinner');
+        const schoolSearchClearBtn = document.getElementById('schoolSearchClearBtn');
+        let schoolSearchTimer = null;
+        let schoolSearchAbort = null;
 
-                    document.getElementById('previewSchoolName').textContent = `${npsn} — ${name}`;
-                    document.getElementById('previewSchoolAddress').textContent = address;
-                    document.getElementById('previewSchoolLevel').textContent = `Jenjang: ${level}`;
-                    document.getElementById('previewSchoolTier').textContent = `Wilayah 3T Tier-${tier} Prioritas Afirmasi`;
-                    document.getElementById('radarRegionBadge').textContent = region;
+        function escapeSchoolHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = String(text ?? '');
+            return div.innerHTML;
+        }
 
-                    updateMasterCoordsFromSelect();
+        function formatTierLabel(tier, is3t) {
+            if (Number(tier) > 0) return `Wilayah 3T Tier-${tier} Prioritas Afirmasi`;
+            return is3t ? 'Wilayah Prioritas 3T' : 'Wilayah Reguler Non-3T';
+        }
 
-                    // Re-kalkulasi jarak untuk semua foto yang sudah dipilih
-                    recalculateAllPhotosDistance();
+        function applySelectedSchool(school) {
+            if (!schoolInput || !school) return;
+
+            const npsn = school.npsn || '-';
+            const name = school.name || 'Satuan Pendidikan';
+            const region = school.region_name || school.region || 'Nasional';
+            const level = school.educational_level || school.level || 'SD';
+            const tier = school.is_3t_tier ?? school.tier ?? 0;
+            const is3t = Boolean(school.is_3t);
+            const address = school.address || region;
+            const lat = parseFloat(school.lat ?? school.latitude);
+            const lng = parseFloat(school.lng ?? school.longitude);
+
+            schoolInput.value = String(school.id);
+            schoolInput.dataset.npsn = npsn;
+            schoolInput.dataset.name = name;
+            schoolInput.dataset.region = region;
+            schoolInput.dataset.level = level;
+            schoolInput.dataset.tier = String(tier);
+            schoolInput.dataset.is3t = is3t ? '1' : '0';
+            schoolInput.dataset.address = address;
+            if (!isNaN(lat)) schoolInput.dataset.lat = String(lat);
+            if (!isNaN(lng)) schoolInput.dataset.lng = String(lng);
+
+            if (schoolSearchInput) {
+                schoolSearchInput.value = npsn && npsn !== '-' ? `${npsn} — ${name}` : name;
+            }
+            if (schoolSearchDropdown) {
+                schoolSearchDropdown.classList.add('hidden');
+            }
+
+            const previewName = document.getElementById('previewSchoolName');
+            const previewAddr = document.getElementById('previewSchoolAddress');
+            const previewLevel = document.getElementById('previewSchoolLevel');
+            const previewTier = document.getElementById('previewSchoolTier');
+            const radarRegion = document.getElementById('radarRegionBadge');
+
+            if (previewName) previewName.textContent = `${npsn} — ${name}`;
+            if (previewAddr) previewAddr.textContent = address;
+            if (previewLevel) previewLevel.textContent = `Jenjang: ${level}`;
+            if (previewTier) previewTier.textContent = formatTierLabel(tier, is3t);
+            if (radarRegion) radarRegion.textContent = region;
+
+            updateMasterCoordsFromSelect();
+            recalculateAllPhotosDistance();
+        }
+
+        async function fetchSchoolsFromApi(keyword) {
+            if (!schoolSearchContainer || !schoolSearchResults || !schoolSearchDropdown) return;
+            const apiUrl = schoolSearchContainer.dataset.apiUrl || '/api/v1/schools';
+
+            if (schoolSearchAbort) {
+                schoolSearchAbort.abort();
+            }
+            schoolSearchAbort = new AbortController();
+
+            if (schoolSearchSpinner) schoolSearchSpinner.classList.remove('hidden');
+            schoolSearchDropdown.classList.remove('hidden');
+            if (schoolSearchMeta) {
+                schoolSearchMeta.textContent = keyword ? `Mencari "${keyword}" di API Master Sekolah...` : 'Memuat daftar sekolah...';
+            }
+
+            try {
+                const url = new URL(apiUrl, window.location.origin);
+                if (keyword) url.searchParams.set('q', keyword);
+                url.searchParams.set('per_page', '20');
+
+                const res = await fetch(url.toString(), {
+                    headers: { 'Accept': 'application/json' },
+                    signal: schoolSearchAbort.signal,
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                const payload = await res.json();
+                const items = Array.isArray(payload.data) ? payload.data : [];
+                const total = payload.meta?.total ?? items.length;
+
+                if (schoolSearchMeta) {
+                    schoolSearchMeta.textContent = items.length
+                        ? `Menampilkan ${items.length} dari ${Number(total).toLocaleString('id-ID')} sekolah cocok`
+                        : `Tidak ada sekolah ditemukan untuk "${keyword}".`;
+                }
+
+                schoolSearchResults.innerHTML = '';
+                items.forEach((item) => {
+                    const li = document.createElement('li');
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'w-full text-left px-3.5 py-2.5 hover:bg-[#FFF8F5] transition-colors flex items-start justify-between gap-2 cursor-pointer';
+                    const badge3t = item.is_3t
+                        ? `<span class="shrink-0 px-1.5 py-0.5 rounded bg-[#FFF2ED] text-[#FF5C2A] text-[10px] font-bold">3T${item.is_3t_tier ? ' T' + item.is_3t_tier : ''}</span>`
+                        : '';
+                    btn.innerHTML = `
+                        <div class="min-w-0">
+                            <div class="font-bold text-[#14171F] truncate">${escapeSchoolHtml(item.name)}</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5 truncate">
+                                <span class="font-mono">${escapeSchoolHtml(item.npsn || '-')}</span>
+                                &bull; ${escapeSchoolHtml(item.educational_level || '-')}
+                                &bull; ${escapeSchoolHtml(item.region_name || 'Nasional')}
+                            </div>
+                        </div>
+                        ${badge3t}
+                    `;
+                    btn.addEventListener('click', () => applySelectedSchool(item));
+                    li.appendChild(btn);
+                    schoolSearchResults.appendChild(li);
+                });
+            } catch (err) {
+                if (err.name === 'AbortError') return;
+                if (schoolSearchMeta) {
+                    schoolSearchMeta.textContent = 'Gagal memuat data sekolah dari API. Coba ketik ulang.';
+                }
+            } finally {
+                if (schoolSearchSpinner) schoolSearchSpinner.classList.add('hidden');
+            }
+        }
+
+        if (schoolSearchInput) {
+            schoolSearchInput.addEventListener('input', (e) => {
+                const q = e.target.value.trim();
+                clearTimeout(schoolSearchTimer);
+                if (q.length < 2) {
+                    if (schoolSearchDropdown && q.length === 0) {
+                        schoolSearchDropdown.classList.add('hidden');
+                    }
+                    return;
+                }
+                schoolSearchTimer = setTimeout(() => fetchSchoolsFromApi(q), 250);
+            });
+
+            schoolSearchInput.addEventListener('focus', () => {
+                const q = schoolSearchInput.value.trim();
+                if (q.length >= 2 && schoolSearchResults && schoolSearchResults.children.length === 0) {
+                    fetchSchoolsFromApi(q.includes('—') ? q.split('—')[1].trim() : q);
+                } else if (schoolSearchResults && schoolSearchResults.children.length > 0 && schoolSearchDropdown) {
+                    schoolSearchDropdown.classList.remove('hidden');
                 }
             });
         }
 
+        if (schoolSearchClearBtn && schoolSearchInput) {
+            schoolSearchClearBtn.addEventListener('click', () => {
+                schoolSearchInput.value = '';
+                schoolSearchInput.focus();
+                fetchSchoolsFromApi('');
+            });
+        }
+
+        document.addEventListener('click', (e) => {
+            if (schoolSearchContainer && !schoolSearchContainer.contains(e.target) && schoolSearchDropdown) {
+                schoolSearchDropdown.classList.add('hidden');
+            }
+        });
+
         function updateMasterCoordsFromSelect() {
-            if (!schoolSelect) return;
-            const opt = schoolSelect.options[schoolSelect.selectedIndex];
-            if (opt) {
-                const lat = parseFloat(opt.dataset.lat);
-                const lng = parseFloat(opt.dataset.lng);
-                if (!isNaN(lat) && !isNaN(lng)) {
-                    currentMasterCoords.lat = lat;
-                    currentMasterCoords.lng = lng;
+            if (!schoolInput) return;
+            const lat = parseFloat(schoolInput.dataset.lat);
+            const lng = parseFloat(schoolInput.dataset.lng);
+            if (!isNaN(lat) && !isNaN(lng)) {
+                currentMasterCoords.lat = lat;
+                currentMasterCoords.lng = lng;
 
-                    document.getElementById('masterLatDisplay').textContent = `${lat.toFixed(6)}`;
-                    document.getElementById('masterLngDisplay').textContent = `${lng.toFixed(6)}`;
+                const latEl = document.getElementById('masterLatDisplay');
+                const lngEl = document.getElementById('masterLngDisplay');
+                if (latEl) latEl.textContent = `${lat.toFixed(6)}`;
+                if (lngEl) lngEl.textContent = `${lng.toFixed(6)}`;
 
-                    if (window.ReportGeofenceMap) {
-                        window.ReportGeofenceMap.setSchoolLocation(lat, lng);
-                    }
+                if (window.ReportGeofenceMap) {
+                    window.ReportGeofenceMap.setSchoolLocation(lat, lng);
                 }
             }
         }
@@ -827,6 +1005,10 @@
             if (step > 1) {
                 const titleInput = document.getElementById('title');
                 const descInput = document.getElementById('description');
+                if (!schoolInput || !schoolInput.value) {
+                    alert('Harap pilih Satuan Pendidikan dari hasil pencarian terlebih dahulu.');
+                    return;
+                }
                 if (!titleInput.value.trim() || !descInput.value.trim()) {
                     alert('Harap lengkapi Judul dan Deskripsi kerusakan pada Langkah 1 terlebih dahulu.');
                     return;
@@ -1421,11 +1603,14 @@
         // STEP 3 SUMMARY POPULATOR
         // =========================================================
         function populateStep3Summary() {
-            const opt = schoolSelect ? schoolSelect.options[schoolSelect.selectedIndex] : null;
-            if (opt) {
-                document.getElementById('reviewSchool').textContent = `${opt.dataset.npsn || ''} — ${opt.dataset.name || opt.text}`;
-                document.getElementById('reviewTier').textContent = `Wilayah 3T Tier-${opt.dataset.tier || '1'}`;
-                document.getElementById('reviewAddress').textContent = opt.dataset.address || 'Alamat sekolah';
+            if (schoolInput && schoolInput.value) {
+                const npsn = schoolInput.dataset.npsn || '-';
+                const name = schoolInput.dataset.name || 'Satuan Pendidikan';
+                const tier = schoolInput.dataset.tier || '0';
+                const is3t = schoolInput.dataset.is3t === '1';
+                document.getElementById('reviewSchool').textContent = `${npsn} — ${name}`;
+                document.getElementById('reviewTier').textContent = formatTierLabel(tier, is3t);
+                document.getElementById('reviewAddress').textContent = schoolInput.dataset.address || 'Alamat sekolah';
             }
 
             const selectedCat = document.querySelector('.category-radio:checked');
