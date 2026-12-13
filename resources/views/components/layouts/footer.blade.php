@@ -23,10 +23,14 @@
                 <h4 class="text-xs font-bold text-slate-900 tracking-wider uppercase">Modul Utama</h4>
                 <ul class="flex flex-col gap-2 text-xs text-slate-500">
                     <li><a href="{{ route('dashboard') }}" class="hover:text-[#FF5C2A] transition-colors">Dashboard Spasial</a></li>
-                    <li><a href="#audit" class="hover:text-[#FF5C2A] transition-colors">Audit Fasilitas</a></li>
-                    <li><a href="#csr" class="hover:text-[#FF5C2A] transition-colors">Matching CSR</a></li>
-                    <li><a href="#master-data" class="hover:text-[#FF5C2A] transition-colors">Master Data 3T</a></li>
-                    <li><a href="#renovasi" class="hover:text-[#FF5C2A] transition-colors">Estimasi RAB</a></li>
+                    <li><a href="{{ route('reports.index') }}" class="hover:text-[#FF5C2A] transition-colors">Audit Fasilitas</a></li>
+                    <li><a href="{{ route('pendanaan.index') }}" class="hover:text-[#FF5C2A] transition-colors">Matching CSR</a></li>
+                    @if (auth()->user()?->role_enum === 'admin_dinas' && (auth()->user()?->is_verified ?? true))
+                        <li><a href="{{ route('admin.schools.index') }}" class="hover:text-[#FF5C2A] transition-colors">Master Data 3T</a></li>
+                    @else
+                        <li><a href="{{ route('pendanaan.wall-of-donors') }}" class="hover:text-[#FF5C2A] transition-colors">Wall of Donors</a></li>
+                    @endif
+                    <li><a href="{{ route('renovasi.rab') }}" class="hover:text-[#FF5C2A] transition-colors">Estimasi RAB</a></li>
                 </ul>
             </div>
 
@@ -34,10 +38,10 @@
             <div class="lg:col-span-3 flex flex-col gap-3">
                 <h4 class="text-xs font-bold text-slate-900 tracking-wider uppercase">Regulasi &amp; Acuan</h4>
                 <ul class="flex flex-col gap-2 text-xs text-slate-500">
-                    <li><a href="#standar-sarpras" class="hover:text-[#FF5C2A] transition-colors">Standar Sarpras Sekolah 3T</a></li>
-                    <li><a href="#pedoman-csr" class="hover:text-[#FF5C2A] transition-colors">Pedoman Kemitraan CSR Pendidikan</a></li>
-                    <li><a href="#sop-verifikasi" class="hover:text-[#FF5C2A] transition-colors">SOP Validasi Kerusakan Fisik</a></li>
-                    <li><a href="#kebijakan-privasi" class="hover:text-[#FF5C2A] transition-colors">Kebijakan Privasi &amp; Data</a></li>
+                    <li><a href="{{ route('ux.info', ['topic' => 'standar-sarpras']) }}" class="hover:text-[#FF5C2A] transition-colors">Standar Sarpras Sekolah 3T</a></li>
+                    <li><a href="{{ route('ux.info', ['topic' => 'pedoman-csr']) }}" class="hover:text-[#FF5C2A] transition-colors">Pedoman Kemitraan CSR Pendidikan</a></li>
+                    <li><a href="{{ route('ux.info', ['topic' => 'sop-verifikasi']) }}" class="hover:text-[#FF5C2A] transition-colors">SOP Validasi Kerusakan Fisik</a></li>
+                    <li><a href="{{ route('ux.info', ['topic' => 'kebijakan-privasi']) }}" class="hover:text-[#FF5C2A] transition-colors">Kebijakan Privasi &amp; Data</a></li>
                 </ul>
             </div>
 
@@ -45,9 +49,9 @@
             <div class="lg:col-span-2 flex flex-col gap-3">
                 <h4 class="text-xs font-bold text-slate-900 tracking-wider uppercase">Pusat Bantuan</h4>
                 <ul class="flex flex-col gap-2 text-xs text-slate-500">
-                    <li><a href="#helpdesk" class="hover:text-[#FF5C2A] transition-colors">Helpdesk Sarpras 3T</a></li>
-                    <li><a href="#layanan-auditor" class="hover:text-[#FF5C2A] transition-colors">Layanan Auditor Utama</a></li>
-                    <li><a href="#panduan-pengguna" class="hover:text-[#FF5C2A] transition-colors">Buku Panduan Sistem</a></li>
+                    <li><a href="{{ route('ux.info', ['topic' => 'helpdesk']) }}" class="hover:text-[#FF5C2A] transition-colors">Helpdesk Sarpras 3T</a></li>
+                    <li><a href="{{ route('ux.info', ['topic' => 'layanan-auditor']) }}" class="hover:text-[#FF5C2A] transition-colors">Layanan Auditor Utama</a></li>
+                    <li><a href="{{ route('ux.info', ['topic' => 'panduan-pengguna']) }}" class="hover:text-[#FF5C2A] transition-colors">Buku Panduan Sistem</a></li>
                     <li><a href="mailto:sarpras3t@kemdikbud.go.id" class="text-slate-400 hover:text-[#FF5C2A] transition-colors">sarpras3t@kemdikbud.go.id</a></li>
                 </ul>
             </div>
