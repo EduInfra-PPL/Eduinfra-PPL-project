@@ -21,7 +21,7 @@ class ListSchoolsAction
     public function __construct(private SchoolQueryService $schools) {}
 
     /**
-     * @param  array{q?: string|null, level?: string|null, is_3t?: string|null, category?: string|null, status?: string|null}  $filters
+     * @param  array{q?: string|null, level?: string|null, is_3t?: string|null, category?: string|null, status?: string|null, source?: string|null, osm_quality?: string|null}  $filters
      */
     public function execute(array $filters, int $perPage = 20): LengthAwarePaginator
     {
@@ -33,26 +33,36 @@ class ListSchoolsAction
             'level' => $filters['level'] ?? null,
             'is_3t' => filled($filters['is_3t'] ?? null) ? $filters['is_3t'] === '1' : null,
             'category' => $filters['category'] ?? null,
+            'source' => $filters['source'] ?? null,
+            'osm_quality' => $filters['osm_quality'] ?? null,
         ]);
 
         return $query->selectRaw(self::SELECT)
             ->orderBy('s.name')->orderBy('s.id')
             ->paginate($perPage)
             ->withQueryString()
-            ->through(fn (object $row): object => ThreeTCategory::decorate($row));
+            ->through(fn (object $row): object => $this->decorate($row));
     }
 
     public function find(int $id): ?object
     {
         $row = $this->schools->baseQuery()->where('s.id', $id)->selectRaw(self::SELECT)->first();
 
-        return $row ? ThreeTCategory::decorate($row) : null;
+        return $row ? $this->decorate($row) : null;
+    }
+
+    private function decorate(object $row): object
+    {
+        $decorated = ThreeTCategory::decorate($row);
+        $decorated->is_suspected_non_school = $this->schools->isSuspectedNonSchoolOsm($decorated);
+
+        return $decorated;
     }
 
     /**
      * Angka untuk kartu ringkasan di atas halaman.
      *
-     * @return array{total: int, three_t: int, regencies: int, inactive: int}
+     * @return array{total: int, three_t: int, regencies: int, inactive: int, suspected_non_school: int}
      */
     public function stats(): array
     {
@@ -61,7 +71,9 @@ class ListSchoolsAction
                 (SELECT count(*) FROM schools WHERE is_active) AS total,
                 (SELECT count(*) FROM schools s JOIN regions r ON r.id = s.region_id WHERE s.is_active AND r.is_3t) AS three_t,
                 (SELECT count(*) FROM regions WHERE level = \'kab\') AS regencies,
-                (SELECT count(*) FROM schools WHERE NOT is_active) AS inactive'
+                (SELECT count(*) FROM schools WHERE NOT is_active) AS inactive,
+                (SELECT count(*) FROM schools s WHERE s.is_active AND '.$this->schools->suspectedNonSchoolOsmSql('s').') AS suspected_non_school',
+            [SchoolQueryService::NON_SCHOOL_OSM_PG_REGEX]
         );
 
         return [
@@ -69,6 +81,7 @@ class ListSchoolsAction
             'three_t' => (int) $row->three_t,
             'regencies' => (int) $row->regencies,
             'inactive' => (int) $row->inactive,
+            'suspected_non_school' => (int) $row->suspected_non_school,
         ];
     }
 }

@@ -21,7 +21,7 @@ class SchoolAdminController extends Controller
 {
     public function index(Request $request, ListSchoolsAction $list): View
     {
-        $filters = $request->only(['q', 'level', 'is_3t', 'category', 'status']);
+        $filters = $request->only(['q', 'level', 'is_3t', 'category', 'status', 'source', 'osm_quality']);
         $selected = $request->filled('id') ? $list->find((int) $request->input('id')) : null;
 
         return view('admin.schools.index', [
