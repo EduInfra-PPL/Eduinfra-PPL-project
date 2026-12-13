@@ -186,6 +186,71 @@ function buildSchoolPopupHtml(props) {
     `;
 }
 
+function syncLayerButtonStyle(btn, isActive) {
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    if (isActive) {
+        btn.classList.add('bg-[#FFF2ED]', 'hover:bg-[#FFE5DC]', 'text-[#FF5C2A]', 'font-semibold', 'border-[#FFD9CC]');
+        btn.classList.remove('bg-slate-50', 'hover:bg-slate-100', 'text-slate-700', 'font-medium', 'border-slate-200/80');
+    } else {
+        btn.classList.remove('bg-[#FFF2ED]', 'hover:bg-[#FFE5DC]', 'text-[#FF5C2A]', 'font-semibold', 'border-[#FFD9CC]');
+        btn.classList.add('bg-slate-50', 'hover:bg-slate-100', 'text-slate-700', 'font-medium', 'border-slate-200/80');
+    }
+}
+
+function renderThreeTBoundaryLayers(map, geoJson, visible) {
+    if (!geoJson) return;
+
+    if (!map.getSource('dashboard-regions-3t')) {
+        map.addSource('dashboard-regions-3t', {
+            type: 'geojson',
+            data: geoJson,
+        });
+    } else {
+        map.getSource('dashboard-regions-3t').setData(geoJson);
+    }
+
+    const beforeLayer = map.getLayer('schools-3t-clusters') ? 'schools-3t-clusters' : undefined;
+    const visibility = visible ? 'visible' : 'none';
+
+    if (!map.getLayer('regions-3t-fill')) {
+        map.addLayer(
+            {
+                id: 'regions-3t-fill',
+                type: 'fill',
+                source: 'dashboard-regions-3t',
+                layout: { visibility },
+                paint: {
+                    'fill-color': '#10B981',
+                    'fill-opacity': 0.16,
+                },
+            },
+            beforeLayer
+        );
+    } else {
+        map.setLayoutProperty('regions-3t-fill', 'visibility', visibility);
+    }
+
+    if (!map.getLayer('regions-3t-line')) {
+        map.addLayer(
+            {
+                id: 'regions-3t-line',
+                type: 'line',
+                source: 'dashboard-regions-3t',
+                layout: { visibility },
+                paint: {
+                    'line-color': '#059669',
+                    'line-width': 1.4,
+                    'line-opacity': 0.85,
+                },
+            },
+            beforeLayer
+        );
+    } else {
+        map.setLayoutProperty('regions-3t-line', 'visibility', visibility);
+    }
+}
+
 function renderRealPinsAndClusters(map, mapData) {
     // 1. Sumber & layer kluster sekolah aktif wilayah 3T
     if (!map.getSource('dashboard-schools-3t')) {
@@ -310,6 +375,35 @@ export function initIndonesiaMap() {
     const initialZoom = 4.6;
     const mapData = parseDashboardMapData();
 
+    const layerState = {
+        boundaries: false,
+        heatmap: false,
+        geofence: true,
+    };
+    let boundariesCache = null;
+    let boundariesPromise = null;
+
+    const ensureBoundariesLoaded = async () => {
+        if (boundariesCache) return boundariesCache;
+        if (!boundariesPromise) {
+            boundariesPromise = fetch(mapData.regions_3t_url, {
+                headers: { Accept: 'application/json' },
+            })
+                .then((res) => (res.ok ? res.json() : null))
+                .then((json) => {
+                    boundariesCache = json?.features ? json : { type: 'FeatureCollection', features: [] };
+                    return boundariesCache;
+                })
+                .catch((err) => {
+                    console.warn('[map.js] Gagal memuat Batas Wilayah 3T:', err);
+                    boundariesPromise = null;
+                    return { type: 'FeatureCollection', features: [] };
+                });
+        }
+
+        return boundariesPromise;
+    };
+
     const map = new maptilersdk.Map({
         container: mapContainer,
         style: apiKey ? maptilersdk.MapStyle.OPENSTREETMAP : BASEMAP_STYLES['esri-topo'],
@@ -413,6 +507,9 @@ export function initIndonesiaMap() {
         setTimeout(() => map.resize(), 100);
         cleanWatermark();
         renderRealPinsAndClusters(map, mapData);
+        if (layerState.boundaries && boundariesCache) {
+            renderThreeTBoundaryLayers(map, boundariesCache, true);
+        }
         bindInteractions();
 
         const focused = mapData.reports.features.find(
@@ -422,6 +519,25 @@ export function initIndonesiaMap() {
             openReportPopup(focused);
         }
     });
+
+    // Toggle tombol Layer "Batas Wilayah 3T"
+    const btnBoundaries = document.querySelector('[data-map-layer-toggle="boundaries"]');
+    if (btnBoundaries) {
+        syncLayerButtonStyle(btnBoundaries, layerState.boundaries);
+        btnBoundaries.addEventListener('click', async () => {
+            layerState.boundaries = !layerState.boundaries;
+            syncLayerButtonStyle(btnBoundaries, layerState.boundaries);
+
+            if (layerState.boundaries) {
+                const geoJson = await ensureBoundariesLoaded();
+                if (map.isStyleLoaded()) {
+                    renderThreeTBoundaryLayers(map, geoJson, true);
+                }
+            } else if (boundariesCache && map.isStyleLoaded()) {
+                renderThreeTBoundaryLayers(map, boundariesCache, false);
+            }
+        });
+    }
 
     map.on('render', cleanWatermark);
     map.on('style.load', cleanWatermark);
