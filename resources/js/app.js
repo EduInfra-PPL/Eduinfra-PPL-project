@@ -6,6 +6,7 @@ import { initIndonesiaMap } from './map';
 import { initReportGeofenceMap } from './components/reportGeofenceMap';
 import { initRegionBoundaryMap } from './components/regionBoundaryMap';
 import { initSessionSpatialMap } from './components/sessionSpatialMap';
+import { initNotificationBell, initOmniSearch } from './components/omniSearch';
 
 // Komponen Alpine didaftarkan sebelum Alpine.start() agar tersedia saat DOM diinisialisasi.
 Alpine.data('registrationForm', registrationForm);
@@ -53,6 +54,8 @@ function initDropdowns() {
 // Initialize GIS Maps & UI controls on DOM ready
 function initAppMaps() {
     initDropdowns();
+    initOmniSearch();
+    initNotificationBell();
     initIndonesiaMap();
     initReportGeofenceMap();
     initRegionBoundaryMap();
