@@ -1,4 +1,16 @@
+@props([
+    'mapData' => null,
+])
+
 @php
+    $resolvedMapData = $mapData ?? [
+        'reports' => ['type' => 'FeatureCollection', 'features' => []],
+        'schools_3t' => ['type' => 'FeatureCollection', 'features' => []],
+        'regions_3t_url' => url('/api/v1/regions/geojson?is_3t=1&simplify=0.01'),
+        'active_level' => null,
+        'focused_report_id' => null,
+    ];
+
     $basemaps = [
         ['id' => 'satellite',    'name' => 'Satelit',                   'img' => 'satelit.jpg'],
         ['id' => 'hybrid',       'name' => 'Hybrid',                    'img' => 'hybrid.jpg'],
@@ -66,19 +78,31 @@
             <h3 class="text-sm lg:text-base font-bold text-slate-900 tracking-tight whitespace-nowrap">Peta Spasial Kluster Kerusakan 3T</h3>
         </div>
 
-        <!-- Quick Filter / Layer Badges -->
+        <!-- Quick Filter / Layer Badges (SCRUM-44 CRIT-02 — CSP-safe data-map-layer-toggle) -->
         <div class="flex items-center gap-1.5 flex-wrap justify-end text-xs">
-            <button type="button" class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium rounded-full border border-slate-200/80 transition-colors shrink-0 cursor-pointer">
+            <button type="button"
+                    id="btn-layer-boundaries"
+                    data-map-layer-toggle="boundaries"
+                    aria-pressed="false"
+                    class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium rounded-full border border-slate-200/80 transition-colors shrink-0 cursor-pointer">
                 <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
                 Batas Wilayah 3T
             </button>
 
-            <button type="button" class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium rounded-full border border-slate-200/80 transition-colors shrink-0 cursor-pointer">
+            <button type="button"
+                    id="btn-layer-heatmap"
+                    data-map-layer-toggle="heatmap"
+                    aria-pressed="false"
+                    class="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium rounded-full border border-slate-200/80 transition-colors shrink-0 cursor-pointer">
                 <svg class="w-3.5 h-3.5 text-[#FF5C2A]" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.316.492-.63 1.066-.94 1.717a23.3 23.3 0 00-.943 2.378 19.3 19.3 0 00-.77 2.784c-.05.28-.088.56-.118.84a9.7 9.7 0 00-3.352-1.742 1 1 0 00-1.127 1.488c.45.674.882 1.393 1.258 2.148.647 1.295 1.096 2.658 1.288 3.993a7.48 7.48 0 003.54-1.285 1 1 0 00.32-1.297 8.01 8.01 0 01-.67-2.736c.264-.325.56-.632.883-.912.87-.753 1.956-1.34 3.018-1.777a1 1 0 00.6-1.19z" clip-rule="evenodd"/></svg>
                 Heatmap Kerusakan
             </button>
 
-            <button type="button" class="flex items-center gap-1.5 px-3 py-1.5 bg-[#FFF2ED] hover:bg-[#FFE5DC] text-[#FF5C2A] font-semibold rounded-full border border-[#FFD9CC] transition-colors shrink-0 cursor-pointer">
+            <button type="button"
+                    id="btn-layer-geofence"
+                    data-map-layer-toggle="geofence"
+                    aria-pressed="true"
+                    class="flex items-center gap-1.5 px-3 py-1.5 bg-[#FFF2ED] hover:bg-[#FFE5DC] text-[#FF5C2A] font-semibold rounded-full border border-[#FFD9CC] transition-colors shrink-0 cursor-pointer">
                 <svg class="w-3.5 h-3.5 text-[#FF5C2A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
                 Geofence 250m
             </button>
@@ -90,6 +114,7 @@
         
         <!-- MapLibre/MapTiler Canvas -->
         <div id="indonesia-map" class="w-full h-full min-h-[520px] lg:min-h-[560px] absolute inset-0 z-0"></div>
+        <script type="application/json" id="dashboard-map-data">@json($resolvedMapData)</script>
 
         <!-- Scoped Watermark & Logo Elimination -->
         <style>
