@@ -150,4 +150,71 @@ class DashboardTest extends TestCase
         });
         $resSma->assertSee($sma['school_name']);
     }
+
+    public function test_dashboard_renders_geojson_map_payload_layer_toggles_and_dynamic_toast(): void
+    {
+        $user = $this->verifiedUser();
+        $fixture = $this->seedPriorityFixture('SMP', 5, 'verified', 'M1');
+
+        $response = $this->actingAs($user)->get(route('dashboard'));
+
+        $response->assertOk();
+        $response->assertSee('id="dashboard-map-data"', false);
+        $response->assertSee('data-map-layer-toggle="boundaries"', false);
+        $response->assertSee('data-map-layer-toggle="heatmap"', false);
+        $response->assertSee('data-map-layer-toggle="geofence"', false);
+        $response->assertSee('id="dashboard-toast"', false);
+        $response->assertDontSee('Papua &amp; Maluku', false);
+
+        $response->assertViewHas('mapData', function (array $mapData) use ($fixture): bool {
+            $reports = $mapData['reports']['features'] ?? [];
+            $hasFixture = collect($reports)->contains(
+                fn (array $f) => (int) ($f['properties']['report_id'] ?? 0) === $fixture['report_id']
+                    && ($f['geometry']['type'] ?? null) === 'Point'
+            );
+
+            return ($mapData['reports']['type'] ?? null) === 'FeatureCollection'
+                && ($mapData['schools_3t']['type'] ?? null) === 'FeatureCollection'
+                && str_contains((string) ($mapData['regions_3t_url'] ?? ''), '/api/v1/regions/geojson')
+                && $hasFixture;
+        });
+
+        $response->assertViewHas('toast', function (array $toast): bool {
+            return filled($toast['region'] ?? null)
+                && ($toast['report_points'] ?? 0) >= 1
+                && ($toast['total_points'] ?? 0) >= 1;
+        });
+    }
+
+    public function test_dashboard_json_endpoint_returns_structured_realtime_payload(): void
+    {
+        $user = $this->verifiedUser();
+        $this->seedPriorityFixture('SD', 4, 'pending', 'J1');
+
+        $response = $this->actingAs($user)->getJson(route('dashboard', ['level' => 'SD']));
+
+        $response->assertOk();
+        $response->assertJsonPath('success', true);
+        $response->assertJsonPath('data.activeLevel', 'SD');
+        $response->assertJsonStructure([
+            'success',
+            'data' => [
+                'activeLevel',
+                'kpi' => ['schools_3t', 'critical_reports', 'csr_total', 'pending_reports'],
+                'prioritySchools',
+                'mapData' => ['reports', 'schools_3t', 'regions_3t_url'],
+                'toast' => ['region', 'total_points', 'report_points'],
+            ],
+        ]);
+    }
+
+    public function test_dashboard_ignores_invalid_educational_level_query_gracefully(): void
+    {
+        $user = $this->verifiedUser();
+
+        $response = $this->actingAs($user)->get(route('dashboard', ['level' => 'INVALID_LEVEL']));
+
+        $response->assertOk();
+        $response->assertViewHas('activeLevel', null);
+    }
 }
