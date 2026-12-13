@@ -63,7 +63,7 @@
             <a href="{{ auth()->user()->canPerformFieldAudit() ? route('fraud.index') : route('dashboard') }}"
                class="inline-flex items-center gap-2 text-xs font-extrabold text-[#FF5C2A] hover:text-[#e04f22] transition-colors">
                 <span>&larr;</span>
-                <span>Kembali ke Konsol Investigasi Fraud</span>
+                <span>{{ auth()->user()->canPerformFieldAudit() ? 'Kembali ke Konsol Investigasi Fraud' : 'Kembali ke Dashboard' }}</span>
             </a>
 
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 text-[11px] font-bold text-[#FF5C2A]">
