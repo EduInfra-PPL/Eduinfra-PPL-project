@@ -1,50 +1,50 @@
 <x-layouts.app active="dashboard" title="EduInfra Tracker - Dashboard Prioritas 3T">
 
-    <!-- KPI STATS CARDS (4 COLUMNS) -->
+    <!-- KPI STATS CARDS (4 COLUMNS — REAL-TIME POSTGRESQL) -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <!-- Card 1: Total Sekolah -->
+        <!-- Card 1: Total Sekolah 3T -->
         <x-ui.kpi-card 
             title="Total Sekolah Terdata 3T"
-            value="14,820"
+            :value="$kpi['schools_3t_formatted']"
             unit="Unit"
             icon="building"
-            badgeText="+12% terverifikasi"
+            :badgeText="$kpi['regions_3t'] . ' Wilayah 3T'"
             badgeVariant="success"
-            subText="Target Q2: 95%"
+            :subText="'Dari ' . $kpi['total_schools_formatted'] . ' sekolah aktif'"
         />
 
         <!-- Card 2: Kondisi Kritis (Vibrant Orange Urgent) -->
         <x-ui.kpi-card 
             title="Kondisi Kritis (Rusak Berat)"
-            value="3,412"
+            :value="$kpi['critical_reports_formatted']"
             unit="Titik"
             variant="urgent"
             icon="alert"
-            badgeText="Prioritas Darurat 3T"
+            :badgeText="$kpi['emergency_reports'] . ' Skala Darurat (5)'"
             badgeVariant="urgent-pill"
-            subText="Butuh Intervensi Segera"
+            :subText="'Dari ' . $kpi['total_reports'] . ' total laporan masuk'"
         />
 
         <!-- Card 3: CSR Terealisasi -->
         <x-ui.kpi-card 
             title="Alokasi CSR Terealisasi"
-            value="Rp 48.6"
-            unit="Miliar"
+            :value="$kpi['csr_display_value']"
+            :unit="$kpi['csr_display_unit']"
             icon="link"
-            badgeText="84 Proyek Aktif"
+            :badgeText="$kpi['active_projects'] . ' Proyek Aktif'"
             badgeVariant="orange-pill"
-            subText="32 Mitra BUMN/Swasta"
+            :subText="$kpi['unique_donors'] . ' Mitra BUMN/Swasta'"
         />
 
         <!-- Card 4: Tiket Visitasi -->
         <x-ui.kpi-card 
             title="Tiket Menunggu Visitasi"
-            value="128"
+            :value="$kpi['pending_reports_formatted']"
             unit="Laporan"
             icon="hourglass"
-            badgeText="Pending Review Tim GIS"
+            :badgeText="$kpi['verified_pct'] . '% Sudah Terverifikasi'"
             badgeVariant="warning-pill"
-            subText="Rata-rata 2.4 Hari"
+            :subText="'Rata-rata ' . number_format($kpi['avg_pending_days'], 1, ',', '.') . ' Hari'"
         />
     </div>
 
@@ -186,15 +186,17 @@
 
     </div>
 
-    <!-- TOAST NOTIFICATION FLOATING (BOTTOM RIGHT) -->
-    <aside aria-label="Notifikasi sistem" class="fixed bottom-6 right-6 z-50 bg-white rounded-2xl p-3.5 shadow-xl border border-slate-200/80 flex items-center gap-3 max-w-md animate-fade-in">
+    <!-- TOAST NOTIFICATION FLOATING (BOTTOM RIGHT — DINAMIS DARI DB) -->
+    <aside id="dashboard-toast" aria-label="Notifikasi sistem" class="fixed bottom-6 right-6 z-50 bg-white rounded-2xl p-3.5 shadow-xl border border-slate-200/80 flex items-center gap-3 max-w-md animate-fade-in">
         <div class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
             <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/></svg>
         </div>
-        <p class="text-xs text-slate-700 leading-snug">
-            Layer data spasial wilayah <strong>Papua &amp; Maluku</strong> berhasil dimuat (<span class="text-[#FF5C2A] font-semibold">142 titik sekolah</span>).
+        <p id="dashboard-toast-message" class="text-xs text-slate-700 leading-snug">
+            Data spasial prioritas <strong>{{ $toast['region'] }}</strong> berhasil dimuat
+            (<span class="text-[#FF5C2A] font-semibold">{{ number_format($toast['report_points']) }} titik laporan</span>
+            &bull; {{ number_format($toast['total_points']) }} total pin peta).
         </p>
-        <button type="button" aria-label="Tutup notifikasi" onclick="this.closest('aside').remove()" class="text-slate-400 hover:text-slate-600 ml-auto">
+        <button type="button" aria-label="Tutup notifikasi" onclick="this.closest('aside').remove()" class="text-slate-400 hover:text-slate-600 ml-auto cursor-pointer">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
     </aside>
