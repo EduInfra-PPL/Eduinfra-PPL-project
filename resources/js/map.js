@@ -425,7 +425,8 @@ function renderRealPinsAndClusters(map, mapData) {
         });
     }
 
-    if (!map.getLayer('schools-3t-cluster-count')) {
+    const hasGlyphs = Boolean(map.getStyle()?.glyphs);
+    if (hasGlyphs && !map.getLayer('schools-3t-cluster-count')) {
         map.addLayer({
             id: 'schools-3t-cluster-count',
             type: 'symbol',
@@ -648,24 +649,64 @@ export function initIndonesiaMap() {
         });
     };
 
-    map.on('load', () => {
-        setTimeout(() => map.resize(), 100);
+    let initialPopupOpened = false;
+    let usingFallbackStyle = !apiKey;
+
+    const renderAllActiveLayers = () => {
         cleanWatermark();
         renderRealPinsAndClusters(map, mapData);
         renderHeatmapLayer(map, layerState.heatmap);
         renderGeofenceLayers(map, geofenceGeoJson, layerState.geofence);
-        if (layerState.boundaries && boundariesCache) {
-            renderThreeTBoundaryLayers(map, boundariesCache, true);
-        }
-        bindInteractions();
 
-        const focused = mapData.reports.features.find(
-            (f) => Number(f.properties?.report_id) === Number(mapData.focused_report_id)
-        ) || mapData.reports.features[0];
-        if (focused) {
-            openReportPopup(focused);
+        if (layerState.boundaries) {
+            if (boundariesCache) {
+                renderThreeTBoundaryLayers(map, boundariesCache, true);
+            } else {
+                ensureBoundariesLoaded().then((geoJson) => {
+                    if (layerState.boundaries && map.isStyleLoaded()) {
+                        renderThreeTBoundaryLayers(map, geoJson, true);
+                    }
+                });
+            }
+        } else if (boundariesCache && map.getSource('dashboard-regions-3t')) {
+            renderThreeTBoundaryLayers(map, boundariesCache, false);
+        }
+
+        bindInteractions();
+    };
+
+    map.on('load', () => {
+        setTimeout(() => map.resize(), 100);
+        renderAllActiveLayers();
+
+        if (!initialPopupOpened) {
+            initialPopupOpened = true;
+            const focused = mapData.reports.features.find(
+                (f) => Number(f.properties?.report_id) === Number(mapData.focused_report_id)
+            ) || mapData.reports.features[0];
+            if (focused) {
+                openReportPopup(focused);
+            }
         }
     });
+
+    // Re-render seluruh sumber & layer aktif secara otomatis setiap kali basemap diganti
+    map.on('style.load', () => {
+        renderAllActiveLayers();
+        map.resize();
+    });
+
+    map.on('error', (event) => {
+        if (!usingFallbackStyle && event?.error && !map.isStyleLoaded()) {
+            usingFallbackStyle = true;
+            map.setStyle(BASEMAP_STYLES['esri-topo']);
+        }
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => map.resize());
+        observer.observe(mapContainer);
+    }
 
     // Toggle tombol Layer "Batas Wilayah 3T"
     const btnBoundaries = document.querySelector('[data-map-layer-toggle="boundaries"]');
@@ -713,12 +754,11 @@ export function initIndonesiaMap() {
     }
 
     map.on('render', cleanWatermark);
-    map.on('style.load', cleanWatermark);
     map.on('styledata', cleanWatermark);
 
     window.addEventListener('change-basemap', (e) => {
         const { id } = e.detail;
-        const targetStyle = BASEMAP_STYLES[id] || maptilersdk.MapStyle.OPENSTREETMAP;
+        const targetStyle = BASEMAP_STYLES[id] || (apiKey ? maptilersdk.MapStyle.OPENSTREETMAP : BASEMAP_STYLES['esri-topo']);
         try {
             map.setStyle(targetStyle);
         } catch (err) {
