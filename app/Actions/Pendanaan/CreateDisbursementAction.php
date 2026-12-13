@@ -3,6 +3,7 @@
 namespace App\Actions\Pendanaan;
 
 use App\Models\Disbursement;
+use App\Models\DisputeTicket;
 use App\Models\RepairProject;
 use App\Models\Vendor;
 use Illuminate\Http\UploadedFile;
@@ -35,6 +36,20 @@ class CreateDisbursementAction
 
             $stageNum = (int) $validated['stage_num'];
             $status = ($validated['submit_mode'] ?? 'disbursed') === 'draft' ? 'draft' : 'disbursed';
+
+            if ($status === 'disbursed' && Schema::hasTable('dispute_tickets')) {
+                $frozenTicket = DisputeTicket::query()
+                    ->active()
+                    ->where('project_id', $project->id)
+                    ->where('escrow_frozen', true)
+                    ->first();
+
+                if ($frozenTicket) {
+                    throw ValidationException::withMessages([
+                        'project_id' => "Pencairan proyek ini dibekukan sementara oleh Satgas Fraud (Tiket #{$frozenTicket->ticket_code}). Cabut pembekuan escrow terlebih dahulu.",
+                    ]);
+                }
+            }
 
             $existingActive = Disbursement::query()
                 ->where('project_id', $project->id)
