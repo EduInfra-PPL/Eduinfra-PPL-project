@@ -251,6 +251,150 @@ function renderThreeTBoundaryLayers(map, geoJson, visible) {
     }
 }
 
+function buildGeofence250mGeoJson(reportsGeoJson, radiusMeters = 250, steps = 32) {
+    const features = (reportsGeoJson?.features || []).map((feature) => {
+        const [lng, lat] = feature.geometry.coordinates;
+        const latRad = (lat * Math.PI) / 180;
+        const deltaLat = radiusMeters / 111320;
+        const deltaLng = radiusMeters / (111320 * Math.max(0.1, Math.cos(latRad)));
+        const ring = [];
+
+        for (let i = 0; i <= steps; i++) {
+            const angle = (i / steps) * 2 * Math.PI;
+            ring.push([
+                lng + deltaLng * Math.cos(angle),
+                lat + deltaLat * Math.sin(angle),
+            ]);
+        }
+
+        return {
+            type: 'Feature',
+            geometry: {
+                type: 'Polygon',
+                coordinates: [ring],
+            },
+            properties: feature.properties || {},
+        };
+    });
+
+    return {
+        type: 'FeatureCollection',
+        features,
+    };
+}
+
+function renderHeatmapLayer(map, visible) {
+    if (!map.getSource('dashboard-reports')) return;
+
+    const visibility = visible ? 'visible' : 'none';
+    const beforeLayer = map.getLayer('reports-halo') ? 'reports-halo' : undefined;
+
+    if (!map.getLayer('reports-heatmap')) {
+        map.addLayer(
+            {
+                id: 'reports-heatmap',
+                type: 'heatmap',
+                source: 'dashboard-reports',
+                layout: { visibility },
+                paint: {
+                    'heatmap-weight': ['interpolate', ['linear'], ['coalesce', ['get', 'severity_level'], 3], 1, 0.25, 5, 1.0],
+                    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 1.1, 10, 2.2],
+                    'heatmap-color': [
+                        'interpolate',
+                        ['linear'],
+                        ['heatmap-density'],
+                        0, 'rgba(255, 92, 42, 0)',
+                        0.2, 'rgba(253, 224, 71, 0.45)',
+                        0.45, 'rgba(245, 158, 11, 0.65)',
+                        0.7, 'rgba(255, 92, 42, 0.80)',
+                        1.0, 'rgba(220, 38, 38, 0.92)',
+                    ],
+                    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 4, 28, 10, 44],
+                    'heatmap-opacity': 0.85,
+                },
+            },
+            beforeLayer
+        );
+    } else {
+        map.setLayoutProperty('reports-heatmap', 'visibility', visibility);
+    }
+}
+
+function renderGeofenceLayers(map, geofenceGeoJson, visible) {
+    if (!map.getSource('dashboard-geofence-250m')) {
+        map.addSource('dashboard-geofence-250m', {
+            type: 'geojson',
+            data: geofenceGeoJson,
+        });
+    } else {
+        map.getSource('dashboard-geofence-250m').setData(geofenceGeoJson);
+    }
+
+    const visibility = visible ? 'visible' : 'none';
+    const beforeLayer = map.getLayer('reports-points') ? 'reports-points' : undefined;
+
+    if (!map.getLayer('reports-geofence-fill')) {
+        map.addLayer(
+            {
+                id: 'reports-geofence-fill',
+                type: 'fill',
+                source: 'dashboard-geofence-250m',
+                layout: { visibility },
+                paint: {
+                    'fill-color': '#FF5C2A',
+                    'fill-opacity': 0.16,
+                },
+            },
+            beforeLayer
+        );
+    } else {
+        map.setLayoutProperty('reports-geofence-fill', 'visibility', visibility);
+    }
+
+    if (!map.getLayer('reports-geofence-line')) {
+        map.addLayer(
+            {
+                id: 'reports-geofence-line',
+                type: 'line',
+                source: 'dashboard-geofence-250m',
+                layout: { visibility },
+                paint: {
+                    'line-color': '#EA4A18',
+                    'line-width': 1.8,
+                    'line-dasharray': [2, 2],
+                },
+            },
+            beforeLayer
+        );
+    } else {
+        map.setLayoutProperty('reports-geofence-line', 'visibility', visibility);
+    }
+
+    // Ring indikator geofence 250m agar tetap terlihat pada zoom nasional
+    if (map.getSource('dashboard-reports')) {
+        if (!map.getLayer('reports-geofence-ring')) {
+            map.addLayer(
+                {
+                    id: 'reports-geofence-ring',
+                    type: 'circle',
+                    source: 'dashboard-reports',
+                    layout: { visibility },
+                    paint: {
+                        'circle-color': 'rgba(255, 92, 42, 0.08)',
+                        'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, 15, 11, 22, 14, 10],
+                        'circle-stroke-width': 1.5,
+                        'circle-stroke-color': '#FF5C2A',
+                        'circle-stroke-opacity': 0.75,
+                    },
+                },
+                beforeLayer
+            );
+        } else {
+            map.setLayoutProperty('reports-geofence-ring', 'visibility', visibility);
+        }
+    }
+}
+
 function renderRealPinsAndClusters(map, mapData) {
     // 1. Sumber & layer kluster sekolah aktif wilayah 3T
     if (!map.getSource('dashboard-schools-3t')) {
@@ -374,6 +518,7 @@ export function initIndonesiaMap() {
     const indonesiaCenter = [118.0149, -2.5489];
     const initialZoom = 4.6;
     const mapData = parseDashboardMapData();
+    const geofenceGeoJson = buildGeofence250mGeoJson(mapData.reports, 250);
 
     const layerState = {
         boundaries: false,
@@ -507,6 +652,8 @@ export function initIndonesiaMap() {
         setTimeout(() => map.resize(), 100);
         cleanWatermark();
         renderRealPinsAndClusters(map, mapData);
+        renderHeatmapLayer(map, layerState.heatmap);
+        renderGeofenceLayers(map, geofenceGeoJson, layerState.geofence);
         if (layerState.boundaries && boundariesCache) {
             renderThreeTBoundaryLayers(map, boundariesCache, true);
         }
@@ -535,6 +682,32 @@ export function initIndonesiaMap() {
                 }
             } else if (boundariesCache && map.isStyleLoaded()) {
                 renderThreeTBoundaryLayers(map, boundariesCache, false);
+            }
+        });
+    }
+
+    // Toggle tombol Layer "Heatmap Kerusakan"
+    const btnHeatmap = document.querySelector('[data-map-layer-toggle="heatmap"]');
+    if (btnHeatmap) {
+        syncLayerButtonStyle(btnHeatmap, layerState.heatmap);
+        btnHeatmap.addEventListener('click', () => {
+            layerState.heatmap = !layerState.heatmap;
+            syncLayerButtonStyle(btnHeatmap, layerState.heatmap);
+            if (map.isStyleLoaded()) {
+                renderHeatmapLayer(map, layerState.heatmap);
+            }
+        });
+    }
+
+    // Toggle tombol Layer "Geofence 250m"
+    const btnGeofence = document.querySelector('[data-map-layer-toggle="geofence"]');
+    if (btnGeofence) {
+        syncLayerButtonStyle(btnGeofence, layerState.geofence);
+        btnGeofence.addEventListener('click', () => {
+            layerState.geofence = !layerState.geofence;
+            syncLayerButtonStyle(btnGeofence, layerState.geofence);
+            if (map.isStyleLoaded()) {
+                renderGeofenceLayers(map, geofenceGeoJson, layerState.geofence);
             }
         });
     }
