@@ -34,8 +34,10 @@ Route::post('/session/expire-tab', function (Request $request) {
     return response()->json(['expired' => true]);
 })->name('session.expire-tab');
 
+$idSegment = '/{id}';
+
 // Seluruh halaman aplikasi inti wajib login (middleware auth)
-Route::middleware('auth')->group(function () {
+Route::middleware('auth')->group(function () use ($idSegment) {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // UX Global: Omni Search Navbar, Notifikasi Lintas Peran & Pusat Informasi Footer
@@ -66,7 +68,7 @@ Route::middleware('auth')->group(function () {
     });
 
     // Domain 3: Manajemen Renovasi, RAB & Rekanan Vendor (Fakhira - PBI-07, PBI-08 & PBI-09)
-    Route::prefix('renovasi')->name('renovasi.')->group(function () {
+    Route::prefix('renovasi')->name('renovasi.')->group(function () use ($idSegment) {
         Route::get('/', [RenovasiController::class, 'index'])->name('index');
         Route::post('/', [RenovasiController::class, 'store'])->name('store');
 
@@ -84,8 +86,8 @@ Route::middleware('auth')->group(function () {
         Route::patch('/vendors/{vendor}/blacklist', [RenovasiController::class, 'toggleBlacklistVendor'])->name('vendors.blacklist');
         Route::delete('/vendors/{vendor}', [RenovasiController::class, 'destroyVendor'])->name('vendors.destroy');
 
-        Route::get('/{id}', [RenovasiController::class, 'showProject'])->name('projects.show');
-        Route::delete('/{id}', [RenovasiController::class, 'destroy'])->name('projects.destroy');
+        Route::get($idSegment, [RenovasiController::class, 'showProject'])->name('projects.show');
+        Route::delete($idSegment, [RenovasiController::class, 'destroy'])->name('projects.destroy');
         Route::get('/{id}/rab', [RenovasiController::class, 'showProjectRab'])->name('projects.rab');
         Route::post('/{project}/rab', [RenovasiController::class, 'storeCostEstimate'])->name('rab.store');
         Route::post('/{project}/rab/approve-all', [RenovasiController::class, 'approveAllCostEstimates'])->name('rab.approve-all');
@@ -111,30 +113,30 @@ Route::middleware('auth')->group(function () {
     });
 
     // Domain 1: Master data, khusus Admin Dinas
-    Route::middleware(EnsureAdminDinas::class)->prefix('admin')->name('admin.')->group(function () {
+    Route::middleware(EnsureAdminDinas::class)->prefix('admin')->name('admin.')->group(function () use ($idSegment) {
         // Profil sekolah (PBI-01 / FR-01)
-        Route::prefix('sekolah')->name('schools.')->group(function () {
+        Route::prefix('sekolah')->name('schools.')->group(function () use ($idSegment) {
             Route::get('/', [SchoolAdminController::class, 'index'])->name('index');
             Route::post('/', [SchoolAdminController::class, 'store'])->name('store');
-            Route::put('/{id}', [SchoolAdminController::class, 'update'])->whereNumber('id')->name('update');
-            Route::delete('/{id}', [SchoolAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
+            Route::put($idSegment, [SchoolAdminController::class, 'update'])->whereNumber('id')->name('update');
+            Route::delete($idSegment, [SchoolAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
         });
 
         // Batas wilayah administratif dan prioritas 3T (PBI-02 / FR-02)
-        Route::prefix('wilayah')->name('regions.')->group(function () {
+        Route::prefix('wilayah')->name('regions.')->group(function () use ($idSegment) {
             Route::get('/', [RegionAdminController::class, 'index'])->name('index');
             Route::post('/impor', [RegionAdminController::class, 'import'])->name('import');
             Route::patch('/{id}/prioritas-3t', [RegionAdminController::class, 'updatePriority'])->whereNumber('id')->name('priority');
-            Route::delete('/{id}', [RegionAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
+            Route::delete($idSegment, [RegionAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
         });
 
         // Kategori fasilitas dan bobot urgensi (PBI-03 / FR-03)
-        Route::prefix('kategori-fasilitas')->name('categories.')->group(function () {
+        Route::prefix('kategori-fasilitas')->name('categories.')->group(function () use ($idSegment) {
             Route::get('/', [FacilityCategoryAdminController::class, 'index'])->name('index');
             Route::post('/', [FacilityCategoryAdminController::class, 'store'])->name('store');
-            Route::patch('/{id}', [FacilityCategoryAdminController::class, 'update'])->whereNumber('id')->name('update');
+            Route::patch($idSegment, [FacilityCategoryAdminController::class, 'update'])->whereNumber('id')->name('update');
             Route::patch('/{id}/aktifkan', [FacilityCategoryAdminController::class, 'activate'])->whereNumber('id')->name('activate');
-            Route::delete('/{id}', [FacilityCategoryAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
+            Route::delete($idSegment, [FacilityCategoryAdminController::class, 'destroy'])->whereNumber('id')->name('destroy');
         });
     });
 });
