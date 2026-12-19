@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Schema;
  */
 class ListSessionActivitiesAction
 {
+    private const TIMEZONE_WIB = 'Asia/Jakarta';
+
     /**
      * @return array<string, mixed>
      */
@@ -47,8 +49,8 @@ class ListSessionActivitiesAction
 
         foreach ($users as $u) {
             $ts = $u->last_login_at
-                ? Carbon::parse($u->last_login_at)->setTimezone('Asia/Jakarta')
-                : ($u->updated_at ? $u->updated_at->copy()->setTimezone('Asia/Jakarta') : now('Asia/Jakarta'));
+                ? Carbon::parse($u->last_login_at)->setTimezone(self::TIMEZONE_WIB)
+                : ($u->updated_at ? $u->updated_at->copy()->setTimezone(self::TIMEZONE_WIB) : now(self::TIMEZONE_WIB));
 
             $initials = collect(explode(' ', $u->name))->filter()->map(fn ($p) => mb_substr($p, 0, 1))->take(2)->join('');
             $roleLabel = UserRole::tryFrom($u->role_enum)?->label() ?? ($u->role_enum ?: 'Pengguna Terdaftar');
@@ -117,7 +119,7 @@ class ListSessionActivitiesAction
         if (Schema::hasTable('custom_roles')) {
             $customRoles = CustomRole::query()->latest('created_at')->limit(5)->get();
             foreach ($customRoles as $cr) {
-                $ts = $cr->created_at ? $cr->created_at->copy()->setTimezone('Asia/Jakarta') : now('Asia/Jakarta');
+                $ts = $cr->created_at ? $cr->created_at->copy()->setTimezone(self::TIMEZONE_WIB) : now(self::TIMEZONE_WIB);
                 $sessionId = sprintf('RBAC-%s-%03d', strtoupper($cr->code), $cr->id);
                 $rawPayload = [
                     'session_id' => $sessionId,
@@ -160,7 +162,7 @@ class ListSessionActivitiesAction
             foreach ($tickets as $t) {
                 $trail = is_array($t->audit_trail) ? array_slice($t->audit_trail, 0, 2) : [];
                 foreach ($trail as $idx => $item) {
-                    $ts = $t->updated_at ? $t->updated_at->copy()->setTimezone('Asia/Jakarta') : now('Asia/Jakarta');
+                    $ts = $t->updated_at ? $t->updated_at->copy()->setTimezone(self::TIMEZONE_WIB) : now(self::TIMEZONE_WIB);
                     $actor = (string) ($item['actor'] ?? 'Satgas Audit 3T');
                     $initials = collect(explode(' ', $actor))->filter()->map(fn ($p) => mb_substr($p, 0, 1))->take(2)->join('');
                     $actionName = (string) ($item['action'] ?? 'AUDIT_FRAUD');
