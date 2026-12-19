@@ -494,13 +494,17 @@ class DamageReportTest extends TestCase
 
         $filteredResponse = $this->actingAs($user)->get(route('reports.index', ['status' => 'rejected']));
         $filteredResponse->assertOk();
-        $filteredResponse->assertSee($reportRejected->ticket_num);
-        $filteredResponse->assertDontSee($reportNoPhoto->ticket_num);
+        $filteredResponse->assertViewHas('reports', fn ($reports) => $reports->getCollection()->contains('id', $reportRejected->id)
+            && ! $reports->getCollection()->contains('id', $reportNoPhoto->id));
+        $filteredResponse->assertSee('#' . $reportRejected->ticket_num);
+        $filteredResponse->assertDontSee('#' . $reportNoPhoto->ticket_num);
 
         $levelTwoResponse = $this->actingAs($user)->get(route('reports.index', ['severity' => 2]));
         $levelTwoResponse->assertOk();
-        $levelTwoResponse->assertSee($reportNoPhoto->ticket_num);
-        $levelTwoResponse->assertDontSee($reportRejected->ticket_num);
+        $levelTwoResponse->assertViewHas('reports', fn ($reports) => $reports->getCollection()->contains('id', $reportNoPhoto->id)
+            && ! $reports->getCollection()->contains('id', $reportRejected->id));
+        $levelTwoResponse->assertSee('#' . $reportNoPhoto->ticket_num);
+        $levelTwoResponse->assertDontSee('#' . $reportRejected->ticket_num);
     }
 }
 
