@@ -564,6 +564,20 @@
             el.classList.toggle('hidden');
         }
 
+        window.addEventListener('pageshow', function(event) {
+            if (!event.persisted) {
+                return;
+            }
+            document.querySelectorAll('form').forEach(function(form) {
+                form.dataset.submitting = 'false';
+                const submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+                }
+            });
+        });
+
         document.addEventListener('DOMContentLoaded', function() {
             document.querySelectorAll('form').forEach(function(form) {
                 form.addEventListener('submit', function(e) {

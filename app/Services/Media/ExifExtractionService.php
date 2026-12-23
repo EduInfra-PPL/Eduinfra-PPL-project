@@ -58,7 +58,7 @@ class ExifExtractionService
             $lat = $this->convertDmsToDecimal($exif['GPSLatitude'], (string) $exif['GPSLatitudeRef']);
             $lng = $this->convertDmsToDecimal($exif['GPSLongitude'], (string) $exif['GPSLongitudeRef']);
 
-            if ($lat !== null && $lng !== null) {
+            if ($lat !== null && $lng !== null && $this->isValidCoordinatePair($lat, $lng)) {
                 $latitude = round($lat, 7);
                 $longitude = round($lng, 7);
                 $hasGps = true;
@@ -112,16 +112,45 @@ class ExifExtractionService
             return null;
         }
 
+        // Belahan bumi harus salah satu dari N, S, E, W; selain itu anggap metadata GPS tidak valid
+        $hemisphereRef = strtoupper(trim($hemisphereRef));
+        if (! in_array($hemisphereRef, ['N', 'S', 'E', 'W'], true)) {
+            return null;
+        }
+
         // Rumus Desimal WGS84: Derajat + (Menit / 60) + (Detik / 3600)
         $decimal = $degrees + ($minutes / 60) + ($seconds / 3600);
 
+        if (! is_finite($decimal)) {
+            return null;
+        }
+
         // Belahan bumi Selatan (S) dan Barat (W) bernilai negatif
-        $hemisphereRef = strtoupper(trim($hemisphereRef));
         if ($hemisphereRef === 'S' || $hemisphereRef === 'W') {
             $decimal = -$decimal;
         }
 
         return $decimal;
+    }
+
+    /**
+     * Validasi rentang geografis WGS84 dan tolak koordinat Null Island (0, 0).
+     */
+    protected function isValidCoordinatePair(float $latitude, float $longitude): bool
+    {
+        if (! is_finite($latitude) || ! is_finite($longitude)) {
+            return false;
+        }
+
+        if ($latitude < -90.0 || $latitude > 90.0 || $longitude < -180.0 || $longitude > 180.0) {
+            return false;
+        }
+
+        if (abs($latitude) < 0.000001 && abs($longitude) < 0.000001) {
+            return false;
+        }
+
+        return true;
     }
 
     /**

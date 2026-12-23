@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\EscapesLikeWildcards;
 use App\Enums\UserRole;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class DamageReport extends Model
 {
+    use EscapesLikeWildcards;
     use HasFactory;
 
     protected $table = 'damage_reports';
@@ -148,14 +150,16 @@ class DamageReport extends Model
             return $query;
         }
 
-        return $query->where(function (Builder $q) use ($keyword) {
-            $q->where('ticket_num', 'ilike', "%{$keyword}%")
-              ->orWhere('title', 'ilike', "%{$keyword}%")
-              ->orWhereHas('school', function (Builder $sq) use ($keyword) {
-                  $sq->where('name', 'ilike', "%{$keyword}%")
-                     ->orWhere('npsn', 'like', "%{$keyword}%")
-                     ->orWhereHas('region', function (Builder $rq) use ($keyword) {
-                         $rq->where('name', 'ilike', "%{$keyword}%");
+        $like = '%' . $this->escapeLike($keyword) . '%';
+
+        return $query->where(function (Builder $q) use ($like) {
+            $q->where('ticket_num', 'ilike', $like)
+              ->orWhere('title', 'ilike', $like)
+              ->orWhereHas('school', function (Builder $sq) use ($like) {
+                  $sq->where('name', 'ilike', $like)
+                     ->orWhere('npsn', 'like', $like)
+                     ->orWhereHas('region', function (Builder $rq) use ($like) {
+                         $rq->where('name', 'ilike', $like);
                      });
               });
         });

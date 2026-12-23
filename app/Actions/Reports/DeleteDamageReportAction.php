@@ -14,27 +14,31 @@ class DeleteDamageReportAction
      */
     public function execute(DamageReport $report): string
     {
-        if ($report->status !== 'pending') {
-            throw ValidationException::withMessages([
-                'status' => 'Hanya tiket laporan berstatus pending yang dapat dibatalkan.',
-            ]);
-        }
+        [$ticketNumber, $mediaPaths] = DB::transaction(function () use ($report): array {
+            $lockedReport = DamageReport::query()
+                ->whereKey($report->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if ($report->repairProjects()->exists()) {
-            throw ValidationException::withMessages([
-                'status' => 'Tiket laporan yang sudah terhubung dengan proyek renovasi tidak dapat dibatalkan.',
-            ]);
-        }
+            if ($lockedReport->status !== 'pending') {
+                throw ValidationException::withMessages([
+                    'status' => 'Hanya tiket laporan berstatus pending yang dapat dibatalkan.',
+                ]);
+            }
 
-        $ticketNumber = $report->ticket_num;
+            if ($lockedReport->repairProjects()->exists()) {
+                throw ValidationException::withMessages([
+                    'status' => 'Tiket laporan yang sudah terhubung dengan proyek renovasi tidak dapat dibatalkan.',
+                ]);
+            }
 
-        $mediaPaths = DB::transaction(function () use ($report): array {
-            $paths = $report->media()->pluck('media_path')->filter()->all();
+            $paths = $lockedReport->media()->pluck('media_path')->filter()->all();
+            $ticket = $lockedReport->ticket_num;
 
-            $report->media()->delete();
-            $report->delete();
+            $lockedReport->media()->delete();
+            $lockedReport->delete();
 
-            return $paths;
+            return [$ticket, $paths];
         });
 
         if ($mediaPaths !== []) {
