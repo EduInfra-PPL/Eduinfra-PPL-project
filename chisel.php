@@ -9,6 +9,10 @@ use Symfony\Component\Process\Process;
 
 use function Laravel\Prompts\task;
 
+// Path yang dipakai berulang oleh setiap fitur auth; disimpan sekali agar tidak terduplikasi.
+const CHISEL_FORTIFY_CONFIG = 'config/fortify.php';
+const CHISEL_FORTIFY_PROVIDER = 'app/Providers/FortifyServiceProvider.php';
+
 function chiselRun(array $command, string $label): void
 {
     $process = task(
@@ -105,17 +109,17 @@ return Chisel::script(__DIR__)
         'registration',
         then: function (Chisel $c) use ($paths) {
             $c->files(
-                'config/fortify.php',
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_CONFIG,
+                CHISEL_FORTIFY_PROVIDER,
                 $paths['login'],
                 $paths['welcome'],
             )->removeSectionMarkers('registration');
         },
         else: function (Chisel $c) use ($paths) {
-            $c->file('config/fortify.php')->removeSection('registration');
+            $c->file(CHISEL_FORTIFY_CONFIG)->removeSection('registration');
 
             $c->files(
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_PROVIDER,
                 $paths['login'],
                 $paths['welcome'],
             )->removeSection('registration');
@@ -133,9 +137,9 @@ return Chisel::script(__DIR__)
         'email-verification',
         then: function (Chisel $c) use ($paths) {
             $c->files(
-                'config/fortify.php',
+                CHISEL_FORTIFY_CONFIG,
                 $paths['profile'],
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_PROVIDER,
             )->removeSectionMarkers('email-verification');
         },
         else: function (Chisel $c) use ($paths) {
@@ -144,8 +148,8 @@ return Chisel::script(__DIR__)
                 ->removeInterface('MustVerifyEmail');
 
             $c->files(
-                'config/fortify.php',
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_CONFIG,
+                CHISEL_FORTIFY_PROVIDER,
                 $paths['profile'],
             )->removeSection('email-verification');
 
@@ -166,8 +170,8 @@ return Chisel::script(__DIR__)
                 'database/factories/UserFactory.php',
                 $paths['security'],
                 $paths['auth_types'],
-                'config/fortify.php',
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_CONFIG,
+                CHISEL_FORTIFY_PROVIDER,
                 'app/Http/Controllers/Settings/SecurityController.php',
             )->removeSectionMarkers('2fa');
         },
@@ -179,8 +183,8 @@ return Chisel::script(__DIR__)
             $c->files(
                 'app/Models/User.php',
                 'database/factories/UserFactory.php',
-                'config/fortify.php',
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_CONFIG,
+                CHISEL_FORTIFY_PROVIDER,
                 'app/Http/Controllers/Settings/SecurityController.php',
                 $paths['security'],
                 $paths['auth_types'],
@@ -203,8 +207,8 @@ return Chisel::script(__DIR__)
         'passkeys',
         then: function (Chisel $c) use ($paths) {
             $c->files(
-                'config/fortify.php',
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_CONFIG,
+                CHISEL_FORTIFY_PROVIDER,
                 'app/Http/Controllers/Settings/SecurityController.php',
                 'routes/settings.php',
                 'tests/Feature/Auth/AuthenticationTest.php',
@@ -223,8 +227,8 @@ return Chisel::script(__DIR__)
                 ->removeInterface('PasskeyUser');
 
             $c->files(
-                'config/fortify.php',
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_CONFIG,
+                CHISEL_FORTIFY_PROVIDER,
                 'app/Http/Controllers/Settings/SecurityController.php',
                 'routes/settings.php',
                 'tests/Feature/Auth/AuthenticationTest.php',
@@ -261,17 +265,17 @@ return Chisel::script(__DIR__)
         'password-confirmation',
         then: function (Chisel $c) {
             $c->files(
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_PROVIDER,
                 'routes/settings.php',
                 'tests/Feature/Settings/SecurityTest.php',
             )->removeSectionMarkers('password-confirmation');
         },
         else: function (Chisel $c) use ($paths) {
-            $c->file('config/fortify.php')
+            $c->file(CHISEL_FORTIFY_CONFIG)
                 ->replace("'confirmPassword' => true,", "'confirmPassword' => false,");
 
             $c->files(
-                'app/Providers/FortifyServiceProvider.php',
+                CHISEL_FORTIFY_PROVIDER,
                 'routes/settings.php',
                 'tests/Feature/Settings/SecurityTest.php',
             )->removeSection('password-confirmation');
