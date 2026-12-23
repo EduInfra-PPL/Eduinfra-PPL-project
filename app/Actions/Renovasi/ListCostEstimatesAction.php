@@ -51,7 +51,6 @@ class ListCostEstimatesAction
         }
 
         $filteredItems = collect();
-        $allProjectItems = collect();
         $groupedItems = collect();
         $availableGroups = collect(self::STANDARD_GROUPS);
         $auditLogs = collect();
