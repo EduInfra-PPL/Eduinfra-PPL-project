@@ -228,7 +228,7 @@
                             id="title"
                             required
                             maxlength="200"
-                            value="{{ old('title', 'Kerusakan parah pada atap 3 Ruang Kelas Belajar (RKB)') }}"
+                            value="{{ old('title') }}"
                             placeholder="Contoh: Atap Ruang Kelas Ambruk Pasca Angin Kencang"
                             class="w-full px-3.5 py-2.5 text-xs font-semibold text-slate-900 bg-[#F8FAFC] border @error('title') border-rose-400 @else border-slate-200 @enderror rounded-xl focus:bg-white focus:border-[#FF5C2A] focus:outline-none transition-colors"
                         />
@@ -347,7 +347,7 @@
                             maxlength="1000"
                             placeholder="Jelaskan secara detail bagian bangunan yang rusak, faktor pemicu (cuaca/usia), dan dampaknya terhadap kegiatan belajar mengajar..."
                             class="w-full p-3.5 text-xs text-slate-800 bg-[#F8FAFC] border @error('description') border-rose-400 @else border-slate-200 @enderror rounded-xl focus:bg-white focus:border-[#FF5C2A] focus:outline-none transition-all leading-relaxed placeholder-slate-400"
-                        >{{ old('description', 'Kerusakan parah pada atap 3 Ruang Kelas Belajar (RKB). Kuda-kuda kayu lapuk pasca cuaca ekstrem, plafon runtuh, air hujan masuk langsung saat KBM berlangsung.') }}</textarea>
+                        >{{ old('description') }}</textarea>
                         @error('description')
                             <p class="text-[11px] text-rose-600 mt-1 font-semibold">{{ $message }}</p>
                         @enderror
@@ -967,6 +967,21 @@
         if (schoolSearchClearBtn && schoolSearchInput) {
             schoolSearchClearBtn.addEventListener('click', () => {
                 schoolSearchInput.value = '';
+                if (schoolInput) {
+                    schoolInput.value = '';
+                    schoolInput.dataset.npsn = '';
+                    schoolInput.dataset.name = '';
+                    schoolInput.dataset.region = '';
+                    schoolInput.dataset.address = '';
+                }
+                const previewName = document.getElementById('previewSchoolName');
+                const previewAddr = document.getElementById('previewSchoolAddress');
+                const previewLevel = document.getElementById('previewSchoolLevel');
+                const previewTier = document.getElementById('previewSchoolTier');
+                if (previewName) previewName.textContent = 'Belum ada sekolah dipilih';
+                if (previewAddr) previewAddr.textContent = 'Ketik nama sekolah atau NPSN pada kolom pencarian di atas.';
+                if (previewLevel) previewLevel.textContent = 'Jenjang: -';
+                if (previewTier) previewTier.textContent = 'Menunggu Pilihan';
                 schoolSearchInput.focus();
                 fetchSchoolsFromApi('');
             });
@@ -1009,8 +1024,12 @@
                     alert('Harap pilih Satuan Pendidikan dari hasil pencarian terlebih dahulu.');
                     return;
                 }
-                if (!titleInput.value.trim() || !descInput.value.trim()) {
-                    alert('Harap lengkapi Judul dan Deskripsi kerusakan pada Langkah 1 terlebih dahulu.');
+                if (!titleInput.value.trim()) {
+                    alert('Harap isi Judul indikasi kerusakan pada Langkah 1 terlebih dahulu.');
+                    return;
+                }
+                if (descInput.value.trim().length < 10) {
+                    alert('Deskripsi detail kerusakan pada Langkah 1 minimal 10 karakter.');
                     return;
                 }
             }
@@ -1174,7 +1193,17 @@
 
             const filesToAdd = Array.from(files).slice(0, remainingSlots);
 
+            const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
+            const allowedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+
             filesToAdd.forEach(file => {
+                const fileExt = (file.name.split('.').pop() || '').toLowerCase();
+                const isAllowedMime = file.type ? allowedMimeTypes.includes(file.type.toLowerCase()) : allowedExtensions.includes(fileExt);
+                if (!isAllowedMime) {
+                    alert(`Berkas "${file.name}" tidak didukung. Gunakan format JPEG, JPG, PNG, atau WebP.`);
+                    return;
+                }
+
                 // Validasi ukuran < 10MB
                 if (file.size > 10 * 1024 * 1024) {
                     alert(`Berkas "${file.name}" melebihi batas 10 MB.`);
@@ -1188,12 +1217,13 @@
                     name: file.name,
                     sizeFormatted: (file.size / (1024 * 1024)).toFixed(2) + ' MB',
                     previewUrl: previewUrl,
+                    isParsing: true,
                     hasGps: false,
                     gpsLat: null,
                     gpsLng: null,
                     distance: null,
                     isVerifiedLocation: false,
-                    statusLabel: 'Mengekstrak EXIF...'
+                    statusLabel: 'Membaca Metadata EXIF...'
                 };
 
                 selectedFiles.push(fileItem);
@@ -1221,7 +1251,7 @@
         }
 
         function hasNoGpsPhotos() {
-            return selectedFiles.some(item => !item.hasGps);
+            return selectedFiles.some(item => !item.isParsing && !item.hasGps);
         }
 
         function syncGeofenceBlockingState() {
@@ -1309,8 +1339,13 @@
                 if (item.isVerifiedLocation) verifiedCount++;
                 if (isBlocked) blockedCount++;
 
+                const safeName = escapeSchoolHtml(item.name);
                 let badgeHtml = '';
-                if (!item.hasGps) {
+                if (item.isParsing) {
+                    badgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-pulse"></span> Membaca Metadata EXIF...
+                    </span>`;
+                } else if (!item.hasGps) {
                     badgeHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200">
                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Tanpa Metadata GPS (Flagged)
                     </span>`;
@@ -1340,7 +1375,7 @@
                             <img src="${item.previewUrl}" alt="Preview" class="w-full h-full object-cover">
                         </div>
                         <div class="truncate">
-                            <h4 class="text-xs font-extrabold text-slate-800 truncate" title="${item.name}">${item.name}</h4>
+                            <h4 class="text-xs font-extrabold text-slate-800 truncate" title="${safeName}">${safeName}</h4>
                             <span class="text-[10px] text-slate-400 block">${item.sizeFormatted}</span>
                             <div class="mt-1">${badgeHtml}</div>
                         </div>
@@ -1367,6 +1402,7 @@
         function parseFileExif(item) {
             const reader = new FileReader();
             reader.onload = function(e) {
+                item.isParsing = false;
                 const buffer = e.target.result;
                 const coords = extractGpsFromJpegBuffer(buffer);
 
@@ -1387,6 +1423,16 @@
                 activeFocusedPhotoId = item.id;
                 renderPhotoGallery();
                 updateRadarWithPhoto(item);
+            };
+            reader.onerror = function() {
+                item.isParsing = false;
+                item.hasGps = false;
+                item.gpsLat = null;
+                item.gpsLng = null;
+                item.distance = null;
+                item.isVerifiedLocation = false;
+                item.statusLabel = 'Tanpa Metadata GPS';
+                renderPhotoGallery();
             };
             reader.readAsArrayBuffer(item.file);
         }

@@ -99,7 +99,7 @@
             <div>
                 <div class="flex items-baseline gap-2">
                     <span class="text-3xl font-extrabold text-[#14171F] tracking-tight">{{ number_format($kpi['verified'] ?? 0) }}</span>
-                    <span class="text-sm font-semibold text-slate-500">Sekolah</span>
+                    <span class="text-sm font-semibold text-slate-500">Tiket</span>
                 </div>
                 <p class="text-[11px] font-medium text-slate-400 mt-1">
                     @if (($kpi['geofence_pct'] ?? null) !== null)

@@ -58,6 +58,11 @@ class ImagePrivacyStripperService
             return false;
         }
 
+        // Terapkan orientasi EXIF (untuk JPEG kamera ponsel) sebelum metadata EXIF dihapus
+        if (in_array($mimeType, ['image/jpeg', 'image/jpg'], true) && function_exists('exif_read_data')) {
+            $imageResource = $this->applyExifOrientation($imageResource, $sourcePath);
+        }
+
         // Pastikan folder tujuan ada
         $destinationDir = dirname($destinationPath);
         if (!is_dir($destinationDir)) {
@@ -81,6 +86,59 @@ class ImagePrivacyStripperService
         imagedestroy($imageResource);
 
         return $saved;
+    }
+
+    /**
+     * Putar / balik gambar GD sesuai tag EXIF Orientation (2–8) agar foto kamera ponsel tidak miring.
+     *
+     * @param \GdImage|resource $imageResource
+     * @return \GdImage|resource
+     */
+    protected function applyExifOrientation(mixed $imageResource, string $sourcePath): mixed
+    {
+        $exif = @exif_read_data($sourcePath);
+        if (! is_array($exif) || ! isset($exif['Orientation'])) {
+            return $imageResource;
+        }
+
+        $orientation = (int) $exif['Orientation'];
+        $rotated = null;
+
+        switch ($orientation) {
+            case 2:
+                imageflip($imageResource, IMG_FLIP_HORIZONTAL);
+                break;
+            case 3:
+                $rotated = @imagerotate($imageResource, 180, 0);
+                break;
+            case 4:
+                imageflip($imageResource, IMG_FLIP_VERTICAL);
+                break;
+            case 5:
+                imageflip($imageResource, IMG_FLIP_VERTICAL);
+                $rotated = @imagerotate($imageResource, -90, 0);
+                break;
+            case 6:
+                $rotated = @imagerotate($imageResource, -90, 0);
+                break;
+            case 7:
+                imageflip($imageResource, IMG_FLIP_HORIZONTAL);
+                $rotated = @imagerotate($imageResource, -90, 0);
+                break;
+            case 8:
+                $rotated = @imagerotate($imageResource, 90, 0);
+                break;
+            default:
+                break;
+        }
+
+        if ($rotated !== null && $rotated !== false) {
+            imagedestroy($imageResource);
+
+            return $rotated;
+        }
+
+        return $imageResource;
     }
 }
 

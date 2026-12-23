@@ -9,6 +9,7 @@ use App\Services\Media\ImagePrivacyStripperService;
 use App\Services\Spatial\SpatialDistanceService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -45,7 +46,7 @@ class ProcessReportMediaAction
         $originalFileName = $file->getClientOriginalName();
         $fileSize = $file->getSize() ?: 0;
         $mimeType = $file->getMimeType() ?: 'image/jpeg';
-        $extension = $file->getClientOriginalExtension() ?: 'jpg';
+        $extension = $file->extension() ?: $file->getClientOriginalExtension() ?: 'jpg';
 
         // 1. Ekstraksi Metadata EXIF GPS & Tanggal Pemotretan
         $exifData = $this->exifService->extract($realPath);
@@ -79,12 +80,23 @@ class ProcessReportMediaAction
         // 4. Privacy Stripping: Bersihkan metadata serial number kamera & IMEI sebelum disimpan
         $stripped = $this->stripperService->stripAndSave($realPath, $absoluteDestination);
 
-        // Fallback jika stripper gagal (misal WebP tertentu), simpan file standar
+        // Tolak penyimpanan jika privacy stripper gagal agar metadata perangkat mentah tidak bocor ke disk publik
         if (!$stripped || !file_exists($absoluteDestination)) {
-            $file->storeAs($relativeDirectory, $randomFileName, 'public');
+            @unlink($absoluteDestination);
+
+            Log::warning('ImagePrivacyStripperService gagal membersihkan metadata EXIF; unggahan foto ditolak demi privasi.', [
+                'report_id' => $report->id,
+                'file_name' => $originalFileName,
+                'mime_type' => $mimeType,
+                'file_size' => $fileSize,
+            ]);
+
+            throw ValidationException::withMessages([
+                'file' => 'Berkas foto gagal diproses untuk pembersihan metadata privasi. Pastikan foto tidak rusak dan berformat JPEG, PNG, atau WebP valid.',
+            ]);
         }
 
-        // 5. Simpan Record ke Database dalam DB::transaction (bersihkan file jika transaksi gagal)
+        // 5. Simpan Record ke Database dalam DB::transaction dengan lock baris laporan (bersihkan file jika transaksi gagal)
         try {
             return DB::transaction(function () use (
                 $report,
@@ -96,8 +108,19 @@ class ProcessReportMediaAction
                 $distanceMeters,
                 $isVerifiedLocation
             ) {
+                $lockedReport = DamageReport::query()
+                    ->whereKey($report->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (in_array($lockedReport->status, ['in_repair', 'resolved'], true)) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Media bukti pada laporan yang sedang dalam renovasi atau sudah selesai tidak dapat ditambahkan.',
+                    ]);
+                }
+
                 return ReportMedia::create([
-                    'report_id' => $report->id,
+                    'report_id' => $lockedReport->id,
                     'media_path' => $relativePath,
                     'file_name' => $originalFileName,
                     'file_size' => $fileSize,

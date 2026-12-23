@@ -61,47 +61,48 @@ class CreateDamageReportAction
      */
     protected function createReportInTransaction(array $data): DamageReport
     {
-        return DB::transaction(function () use ($data) {
-            if (DB::getDriverName() === 'pgsql') {
-                DB::statement('SELECT pg_advisory_xact_lock(20260401)');
-            }
+        $createdMediaPaths = [];
 
-            $year = date('Y');
-            $ticketNum = $this->generateUniqueTicketNumber($year);
+        try {
+            return DB::transaction(function () use ($data, &$createdMediaPaths) {
+                if (DB::getDriverName() === 'pgsql') {
+                    DB::statement('SELECT pg_advisory_xact_lock(20260401)');
+                }
 
-            $report = DamageReport::create([
-                'ticket_num' => $ticketNum,
-                'school_id' => $data['school_id'],
-                'category_id' => $data['category_id'],
-                'reporter_id' => auth()->id() ?? $data['reporter_id'] ?? null,
-                'title' => $data['title'],
-                'description' => $data['description'],
-                'severity_level' => (int) $data['severity_level'],
-                'status' => 'pending',
-            ]);
+                $year = date('Y');
+                $ticketNum = $this->generateUniqueTicketNumber($year);
 
-            // Jika terdapat berkas foto bukti fisik yang dilampirkan (PBI-05)
-            if (! empty($data['photos']) && is_array($data['photos'])) {
-                $mediaAction = $this->mediaAction ?? app(ProcessReportMediaAction::class);
-                $createdMediaPaths = [];
+                $report = DamageReport::create([
+                    'ticket_num' => $ticketNum,
+                    'school_id' => $data['school_id'],
+                    'category_id' => $data['category_id'],
+                    'reporter_id' => auth()->id() ?? $data['reporter_id'] ?? null,
+                    'title' => $data['title'],
+                    'description' => $data['description'],
+                    'severity_level' => (int) $data['severity_level'],
+                    'status' => 'pending',
+                ]);
 
-                try {
+                // Jika terdapat berkas foto bukti fisik yang dilampirkan (PBI-05)
+                if (! empty($data['photos']) && is_array($data['photos'])) {
+                    $mediaAction = $this->mediaAction ?? app(ProcessReportMediaAction::class);
+
                     foreach ($data['photos'] as $photo) {
                         if ($photo instanceof UploadedFile) {
                             $media = $mediaAction->execute($report, $photo);
                             $createdMediaPaths[] = $media->media_path;
                         }
                     }
-                } catch (\Throwable $e) {
-                    if ($createdMediaPaths !== []) {
-                        Storage::disk('public')->delete($createdMediaPaths);
-                    }
-                    throw $e;
                 }
-            }
 
-            return $report;
-        });
+                return $report;
+            });
+        } catch (\Throwable $e) {
+            if ($createdMediaPaths !== []) {
+                Storage::disk('public')->delete($createdMediaPaths);
+            }
+            throw $e;
+        }
     }
 
     /**
